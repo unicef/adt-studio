@@ -36,7 +36,7 @@ beforeEach(() => {
   db.putNodeData("page-sectioning", "pg001", { reasoning: "", sections: [{ sectionId: "owner", sectionType: "text", backgroundColor: "white", textColor: "black", pageNumber: 1, isPruned: false, nodes: [] }] })
   db.putNodeData("web-rendering", "pg001", source("Water erosion"))
   fs.writeFileSync(path.join(db.bookDir!, "config.yaml"), "editing_language: en\noutput_languages: [en]\ncore_tts:\n  language_normalization: false\n  latex_to_speech: false\nspeech:\n  default_provider: openai\n  word_highlighting: false\n")
-  reconcileSpeechInputs({ storage: db, config: loadBookConfig(label, root), sourceLanguage: "en", languages: ["en"], profiles: loadCoreTtsProfiles(path.resolve("config")), promptsDir, bookDir: db.bookDir! })
+  reconcileSpeechInputs({ storage: db, config: loadBookConfig(label, root), sourceLanguage: "en", languages: ["en"], profiles: loadCoreTtsProfiles(path.resolve("config"), root), promptsDir, bookDir: db.bookDir! })
   const prepared = db.getLatestNodeData("core-tts-catalog", "en")!.data as CoreTtsCatalogOutput
   db.putNodeData("core-tts-catalog", "en", { ...prepared, entries: prepared.entries.map(({ source: _source, input: _input, ...entry }) => entry) })
   fs.mkdirSync(path.join(db.bookDir!, "audio/en"), { recursive: true })

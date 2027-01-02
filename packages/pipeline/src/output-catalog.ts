@@ -68,6 +68,8 @@ export interface AdmittedCatalogTranslationInputs {
  * which no successful output exists. The caller owns storage and admission. */
 export function readOutputCatalog(options: {
   storage: Storage; config: AppConfig; bookDir: string; promptsDir: string; configDir: string
+  /** The books root whose Settings choices lay over the shipped Speech maps. */
+  booksRoot: string
   onConflicts?: (conflicts: import("@adt/types").CatalogConflict[]) => void
   kinds?: import("@adt/types").OutputKind[]
   admittedImageTranslation?: AdmittedImageTranslationInputs
@@ -81,7 +83,7 @@ export function readOutputCatalog(options: {
 }
 
 function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]): OutputStatus[] {
-  const { config, bookDir, promptsDir, configDir } = options
+  const { config, bookDir, promptsDir, configDir, booksRoot } = options
   // Source builders share the same rows within this synchronous projection.
   // Discard these lookups at return so edits/restores never see a stale view.
   const nodes = new Map<string, ReturnType<Storage["getLatestNodeData"]>>()
@@ -244,12 +246,12 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   preparation.promptSignature = admittedPreparation
     ? fingerprint(admittedPreparation.prompts, preparation.promptName, preparation.modelId)
     : prompt(preparation.promptName, preparation.modelId)
-  const profiles = admittedPreparation?.profiles ?? loadCoreTtsProfiles(configDir)
+  const profiles = admittedPreparation?.profiles ?? loadCoreTtsProfiles(configDir, booksRoot)
   const sourceCore = retainedCoreTts(storage, sourceLanguage, sources.map((entry) => entry.id))
   const effectiveSourceCore = resolveCoreTtsSpeechCatalog({ entries: sources, language: sourceLanguage, config: preparation, profile: resolveCoreTtsProfile(sourceLanguage, profiles), previous: sourceCore, authoredElementAudioIds })
   const sourceContext = buildCoreTtsSourceContext(sources, effectiveSourceCore)
-  const voices = loadVoicesConfig(configDir)
-  const instructions = loadSpeechInstructions(configDir)
+  const voices = loadVoicesConfig(configDir, booksRoot)
+  const instructions = loadSpeechInstructions(configDir, booksRoot)
   const sourceBaseLanguage = getBaseLanguage(sourceLanguage)
   for (const language of languages) {
     const usesSourceText = getBaseLanguage(language) === sourceBaseLanguage

@@ -15,6 +15,7 @@ import {
 import { EffortProblemNotice, EffortSelect, useEffortLabel } from "../taskModels/EffortSelect"
 import { Highlight, matchesQuery, normalizeQuery } from "./search"
 import { ModelChoiceReset } from "../ModelChoiceReset"
+import type { UnavailableStrategyChoices } from "@adt/types"
 import {
   InfoTooltip,
   PromptWarning,
@@ -50,6 +51,15 @@ export function ModelsTable(props: ModelsTableProps) {
   const searchRef = useRef<HTMLInputElement>(null)
   const [search, setSearch] = useState("")
   const query = normalizeQuery(search)
+  /** A saved strategy value as stored: a value, an explicit "no own" (`null`), or nothing saved. */
+  const savedChoiceText = (entry: UnavailableStrategyChoices["model"], none: string) =>
+    entry.state === "absent" ? "—" : entry.value === null ? none : String(entry.value)
+  const visibleUnavailable = tasks.unavailable.filter((strategy) =>
+    matchesQuery(query, [strategy.name, savedChoiceText(strategy.model, t`No own model`)]),
+  )
+  /** Settings rows hold up to three action buttons (clear, model Reset, effort Reset): two fit side by
+   * side and a third wraps, so prompt names keep their room. A book's rows hold one. */
+  const hasChoiceResets = tasks.unavailable.length > 0 || tasks.tasks.some((task) => tasks.choicePathsOf(task) !== null)
 
   const defaultLabel = t`Default LLM`
   const specializedLabel = t`Task-specific defaults`
@@ -76,10 +86,11 @@ export function ModelsTable(props: ModelsTableProps) {
     matchesQuery(query, [item.title, item.description, specializedLabel, ...item.usedBy, item.value || item.placeholder]),
   )
 
-  const total = 1 + tasks.tasks.length + specializedItems.length
+  const total = 1 + tasks.tasks.length + tasks.unavailable.length + specializedItems.length
   const shown =
     Number(showDefault) +
     visibleGroups.reduce((sum, group) => sum + group.tasks.length, 0) +
+    visibleUnavailable.length +
     visibleSpecialized.length
   const inheritCount = tasks.tasks.filter(
     (task) => !tasks.isCustom(task.id) && tasks.inheritedOf(task.id).source.kind === "default",
@@ -164,7 +175,7 @@ export function ModelsTable(props: ModelsTableProps) {
             <col />
             <col className="w-[300px]" />
             <col className="w-[180px]" />
-            <col className="w-14" />
+            <col className={hasChoiceResets ? "w-[88px]" : "w-14"} />
           </colgroup>
           <thead className="max-md:hidden">
             <tr className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -248,7 +259,7 @@ export function ModelsTable(props: ModelsTableProps) {
                     anyModel
                   />
                 </td>
-                <td className={cn(CELL, "text-right max-md:text-left")}>
+                <td className={cn(CELL, "text-right md:pl-0 md:pr-3 max-md:text-left")}>
                   {llm.chosen !== undefined && (
                     <ModelChoiceReset
                       fields={["default_model", "default_reasoning_effort"]}
@@ -284,6 +295,7 @@ export function ModelsTable(props: ModelsTableProps) {
                 const inputId = taskModelInputId(task.id)
                 const effort = tasks.effortOf(task.id)
                 const hint = inheritanceHint(task.id)
+                const choicePaths = tasks.choicePathsOf(task)
                 return (
                   <tr
                     key={task.id}
@@ -338,20 +350,82 @@ export function ModelsTable(props: ModelsTableProps) {
                         className="mt-1.5"
                       />
                     </td>
-                    <td className={cn(CELL, "text-right max-md:text-left")}>
-                      <ResetToDefaultButton
-                        visible={custom}
-                        label={label}
-                        disabled={tasks.busy}
-                        onClick={() => tasks.setDraft(task.id, "")}
-                        className="size-9"
-                      />
+                    <td className={cn(CELL, "text-right md:pl-0 md:pr-3 max-md:text-left")}>
+                      <div className="flex flex-wrap items-center justify-end gap-1 max-md:justify-start">
+                        <ResetToDefaultButton
+                          visible={custom}
+                          label={label}
+                          disabled={tasks.busy}
+                          onClick={() => tasks.setDraft(task.id, "")}
+                          className="size-9"
+                        />
+                        {choicePaths && (
+                          <>
+                            <ModelChoiceReset
+                              fields={[choicePaths.model]}
+                              label={label}
+                              description={t`Use the shipped model for ${label}`}
+                              disabled={tasks.busy}
+                            />
+                            <ModelChoiceReset
+                              fields={[choicePaths.effort]}
+                              label={label}
+                              description={t`Use the shipped reasoning effort for ${label}`}
+                              disabled={tasks.busy}
+                            />
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )
               })}
             </tbody>
           ))}
+
+          {visibleUnavailable.length > 0 && (
+            <tbody className="max-md:block">
+              <GroupRow>
+                <Trans>Unavailable render strategies</Trans>
+              </GroupRow>
+              {visibleUnavailable.map((strategy) => (
+                <tr key={strategy.name} className={cn(ROW, "border-t border-border/60 hover:bg-muted/25")}>
+                  <td colSpan={2} className={CELL}>
+                    <span className="block break-all font-mono text-[13px] font-medium">
+                      <Highlight text={strategy.name} query={query} />
+                    </span>
+                    <span className="mt-0.5 block text-pretty text-[11.5px] text-muted-foreground">
+                      <Trans>No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns.</Trans>
+                    </span>
+                  </td>
+                  <td className={cn(CELL, "font-mono text-[13px]")}>
+                    <Highlight text={savedChoiceText(strategy.model, t`No own model`)} query={query} />
+                  </td>
+                  <td className={cn(CELL, "font-mono text-[13px]")}>
+                    {savedChoiceText(strategy.reasoning_effort, t`No own effort`)}
+                  </td>
+                  <td className={cn(CELL, "text-right md:pl-0 md:pr-3 max-md:text-left")}>
+                    <div className="flex flex-wrap items-center justify-end gap-1 max-md:justify-start">
+                      <ModelChoiceReset
+                        fields={[{ strategy: strategy.name, field: "model" }]}
+                        label={strategy.name}
+                        description={t`Remove the saved model for ${strategy.name}`}
+                        removesOnly
+                        disabled={tasks.busy}
+                      />
+                      <ModelChoiceReset
+                        fields={[{ strategy: strategy.name, field: "reasoning_effort" }]}
+                        label={strategy.name}
+                        description={t`Remove the saved reasoning effort for ${strategy.name}`}
+                        removesOnly
+                        disabled={tasks.busy}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          )}
 
           {visibleSpecialized.length > 0 && (
             <tbody className="max-md:block">
@@ -405,7 +479,7 @@ export function ModelsTable(props: ModelsTableProps) {
                   <td className={cn(CELL, "text-[12.5px] text-muted-foreground")}>
                     <span aria-hidden="true">—</span>
                   </td>
-                  <td className={cn(CELL, "text-right max-md:text-left")}>
+                  <td className={cn(CELL, "text-right md:pl-0 md:pr-3 max-md:text-left")}>
                     {specialized.imageChosen !== undefined && (
                       <ModelChoiceReset
                         fields={[item.key === "image" ? "default_image_generation_model" : "default_speech_generation_model"]}

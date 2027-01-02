@@ -88,7 +88,7 @@ describe("catalog freshness through real API/storage boundaries", () => {
       const image = path.join(db.bookDir!, db.getImageMeta("pg001_im001")!.relativePath)
       const timestamp = new Date("2026-01-01T00:00:00Z")
       fs.utimesSync(image, timestamp, timestamp)
-      const hash = () => computePackagingInputHash({ storage: db, bookDir: db.bookDir!, label, language: "en", outputLanguages: ["en"], title: "Test", webAssetsDir: path.resolve("assets/adt"), config: {} })
+      const hash = () => computePackagingInputHash({ storage: db, bookDir: db.bookDir!, label, language: "en", outputLanguages: ["en"], title: "Test", webAssetsDir: path.resolve("assets/adt"), config: {}, booksRoot: root })
       const before = hash()
       fs.writeFileSync(image, "other")
       fs.utimesSync(image, timestamp, timestamp)
@@ -312,7 +312,7 @@ describe("catalog freshness through real API/storage boundaries", () => {
     ], pageCount: 1, generatedAt: "now" })
     const bookDir = db.bookDir!
     const config = loadBookConfig(label, root)
-    const packageOptions = { bookDir, label, language: "en", outputLanguages: ["en", "fr"], title: "Freshness fixture", webAssetsDir: path.resolve("assets/adt"), config, promptsDir: prompts, configDir: path.resolve("config") }
+    const packageOptions = { bookDir, label, language: "en", outputLanguages: ["en", "fr"], title: "Freshness fixture", webAssetsDir: path.resolve("assets/adt"), config, promptsDir: prompts, configDir: path.resolve("config"), booksRoot: root }
     const firstAsset = storeImmutableAsset(bookDir, ["audio", "fr"], "pg001_t001", "mp3", Buffer.from("first manual audio"))
     const entry = { textId: "pg001_t001", language: "fr", fileName: firstAsset.fileName, audioHash: firstAsset.contentHash, voice: "manual", model: "manual", provider: "manual", source: "manual" as const, cached: false }
     const firstVersion = publishSpeechOutput(db, "fr", { entries: [entry], generatedAt: "before" })
@@ -477,7 +477,7 @@ it("projects editor source guards identically without reading unrelated retained
   const { readOutputCatalog } = await import("@adt/pipeline")
   const db = storage()
   try {
-    const options = { storage: db, config: loadBookConfig(label, root), bookDir: db.bookDir!, promptsDir: prompts, configDir: path.resolve("config") }
+    const options = { storage: db, config: loadBookConfig(label, root), bookDir: db.bookDir!, promptsDir: prompts, configDir: path.resolve("config"), booksRoot: root }
     const before = db.getNodeVersionFingerprint()
     const full = readOutputCatalog(options)
     for (const kinds of [["caption"], ["easy-read"], ["translation", "preparation"]] as const) {

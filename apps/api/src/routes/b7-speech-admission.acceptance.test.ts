@@ -60,7 +60,7 @@ function read<T>(fn: (db: ReturnType<typeof storage>) => T): T {
   const db = storage()
   try { return fn(db) } finally { db.close() }
 }
-const statuses = () => read(db => readOutputCatalog({ storage: db, config: loadBookConfig(label, root), bookDir: db.bookDir!, promptsDir, configDir: path.resolve("config") }))
+const statuses = () => read(db => readOutputCatalog({ storage: db, config: loadBookConfig(label, root), bookDir: db.bookDir!, promptsDir, booksRoot: root, configDir: path.resolve("config") }))
 const key = (identity: OutputIdentity) => `${identity.kind}:${identity.id}:${identity.language ?? ""}`
 const find = (items: OutputStatus[], identity: OutputIdentity) => {
   const found = items.find(item => key(item.identity) === key(identity))

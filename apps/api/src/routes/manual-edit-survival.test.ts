@@ -161,7 +161,7 @@ it.each([false, true])("retains raw protected translation groups through Save, n
   expect(JSON.stringify(await json("adt-preview/content/i18n/fr/texts.json"))).toContain(first.text)
   const db = book()
   try {
-    await packageAdtWeb(db, { bookDir: db.bookDir!, label, language: "en", outputLanguages: ["en", "fr"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
+    await packageAdtWeb(db, { bookDir: db.bookDir!, booksRoot: path.dirname(db.bookDir!), label, language: "en", outputLanguages: ["en", "fr"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
     expect(fs.readFileSync(path.join(db.bookDir!, "adt/content/i18n/fr/texts.json"), "utf8")).toContain(first.text)
   } finally { db.close() }
 }, 30_000)
@@ -230,7 +230,7 @@ it("saves, runs real admission/preparation/workers, reads history, previews and 
   expect(await quizPreview.text()).toContain("Manual question")
   const db = book()
   try {
-    await packageAdtWeb(db, { bookDir: db.bookDir!, label, language: "en", outputLanguages: ["en", "fr"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
+    await packageAdtWeb(db, { bookDir: db.bookDir!, booksRoot: path.dirname(db.bookDir!), label, language: "en", outputLanguages: ["en", "fr"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
     expect(fs.readFileSync(path.join(db.bookDir!, "adt/content/toc.json"), "utf8")).toContain("Manual contents")
     expect(fs.readFileSync(path.join(db.bookDir!, "adt/content/i18n/fr/texts.json"), "utf8")).toContain("Manual French pg001_t001")
     expect(fs.readFileSync(path.join(db.bookDir!, `adt/${manualQuizId}.html`), "utf8")).toContain("Manual question")
@@ -824,7 +824,7 @@ it.each(["success", "failure", "cancellation"])("F3: %s on a neighboring page re
   expect((await app.request(`/books/${label}/adt-preview/pg001_sec009.html`)).status).toBe(200)
   const reopened = book()
   try {
-    await packageAdtWeb(reopened, { bookDir: reopened.bookDir!, label, language: "en", outputLanguages: ["en"], title: "Fixed", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
+    await packageAdtWeb(reopened, { bookDir: reopened.bookDir!, booksRoot: path.dirname(reopened.bookDir!), label, language: "en", outputLanguages: ["en"], title: "Fixed", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
     expect(fs.readFileSync(path.join(reopened.bookDir!, "adt/pg001_sec009.html"), "utf8")).toContain("Positioned text")
   } finally { reopened.close() }
 }, 60_000)
@@ -920,7 +920,7 @@ it("F1: HTTP source reorder/prune/restore preserves activity owners, corrections
   expect((await send("versions/page-sectioning/pg001/restore", { version: 3, baseVersion: 4 }, "POST")).status).toBe(200)
   const reopened = book()
   try {
-    await packageAdtWeb(reopened, { bookDir: reopened.bookDir!, label, language: "en", outputLanguages: ["en", "fr"], title: "Owners", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
+    await packageAdtWeb(reopened, { bookDir: reopened.bookDir!, booksRoot: path.dirname(reopened.bookDir!), label, language: "en", outputLanguages: ["en", "fr"], title: "Owners", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
     expect(fs.readFileSync(path.join(reopened.bookDir!, "adt/pg001_sec001.html"), "utf8")).toContain('"item-1":"sun"')
     expect(fs.readFileSync(path.join(reopened.bookDir!, "adt/pg001_sec002.html"), "utf8")).toContain('"item-1":"moon"')
     for (const id of ids) expect(fs.readFileSync(path.join(reopened.bookDir!, `audio/en/${id}.mp3`), "utf8")).toBe(`RECORDING ${id}`)
@@ -1005,7 +1005,7 @@ it("does not let a retired JSON-null positioned record hide current semantic ren
   expect(await preview.text()).toContain("Saved page text")
   const reopened = book()
   try {
-    await packageAdtWeb(reopened, { bookDir: reopened.bookDir!, label, language: "en", outputLanguages: ["en"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
+    await packageAdtWeb(reopened, { bookDir: reopened.bookDir!, booksRoot: path.dirname(reopened.bookDir!), label, language: "en", outputLanguages: ["en"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
     expect(fs.readFileSync(path.join(reopened.bookDir!, "adt/pg001_sec001.html"), "utf8")).toContain("Saved page text")
     expect(reopened.getAllNodeVersions("fixed-layout-sectioning", "pg001").find(row => row.version === oldPositioned)?.data).toMatchObject({ reasoning: "old positioned tree" })
     expect(reopened.getLatestNodeData("fixed-layout-sectioning", "pg001")?.data).toBeNull()
@@ -1199,7 +1199,7 @@ it.each(["manual", "unknown"] as const)("reports restored %s translations missin
   expect((await json("debug/versions/text-catalog-translation/fr?includeData=true")).versions).toEqual(expect.arrayContaining([expect.objectContaining({ version: prior.version, data: prior.data }), expect.objectContaining({ version: retired.version, data: retired.data })]))
   const db = book()
   try {
-    await packageAdtWeb(db, { bookDir: db.bookDir!, label, language: "en", outputLanguages: ["en", "fr"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
+    await packageAdtWeb(db, { bookDir: db.bookDir!, booksRoot: path.dirname(db.bookDir!), label, language: "en", outputLanguages: ["en", "fr"], title: "Fixture", webAssetsDir: assets, promptsDir: prompts, configDir: path.resolve("config"), config: loadBookConfig(label, root, configPath) })
     expect(fs.readFileSync(path.join(db.bookDir!, "adt", "content", "i18n", "fr", "texts.json"), "utf8")).toContain(protectedEntry.text)
   } finally { db.close() }
 }, 30_000)

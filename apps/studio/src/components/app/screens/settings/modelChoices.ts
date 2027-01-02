@@ -1,7 +1,7 @@
 import { useRef } from "react"
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import type { ModelChoiceField, ModelChoicesSnapshot } from "@adt/types"
+import type { ModelChoicesSnapshot, SettingsChoicePath } from "@adt/types"
 import { api, apiErrorCode } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 
@@ -25,9 +25,19 @@ export function refreshModelChoiceReads(queryClient: QueryClient) {
   ])
 }
 
-/** Whether a field holds the user's choice rather than the shipped default. */
-export function isChosen(choices: ModelChoicesSnapshot | undefined, field: ModelChoiceField): boolean {
-  return !!choices && choices.fields[field].state !== "absent"
+/** Whether a field, task path (`tasks.<id>.model|reasoning_effort`) or render
+ * strategy path holds the user's choice rather than the shipped default. */
+export function isChosen(choices: ModelChoicesSnapshot | undefined, field: SettingsChoicePath): boolean {
+  if (!choices) return false
+  if (typeof field !== "string") {
+    const paths = choices.strategies && Object.prototype.hasOwnProperty.call(choices.strategies, field.strategy) ? choices.strategies[field.strategy] : undefined
+    return !!paths && paths[field.field].state !== "absent"
+  }
+  const task = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(field)
+  const entry = task
+    ? choices.tasks?.[task[1]]?.[task[2] as "model" | "reasoning_effort"]
+    : choices.fields[field as keyof ModelChoicesSnapshot["fields"]]
+  return !!entry && entry.state !== "absent"
 }
 
 /** The message for a failed save or reset. Every one of them keeps the draft. */
@@ -44,7 +54,7 @@ export function useModelChoiceErrorMessage() {
       case "SETTINGS_NOT_SAVED":
         return t`The settings couldn't be saved. Your changes are kept.`
       case "SETTINGS_UNREADABLE":
-        return t`Saved model settings can't be read, so nothing was changed.`
+        return t`Saved settings can't be read, so nothing was changed.`
       default:
         return error instanceof Error ? error.message : fallback
     }
@@ -70,24 +80,32 @@ export function useServerSyncedDraft<T>(draft: T, setDraft: (value: T) => void) 
 export interface ModelChoicesState {
   choices: ModelChoicesSnapshot | undefined
   isResetting: boolean
-  reset: (fields: ModelChoiceField[]) => void
+  reset: (fields: SettingsChoicePath[]) => void
 }
 
-/** The committed choices and the Reset action: the shipped defaults apply again. */
-export function useModelChoices(): ModelChoicesState {
+/** The committed choices and the Reset action: the shipped defaults apply again.
+ * With `removesOnly`, the fields have no shipped default to return to (an
+ * unavailable render strategy), so the messages report a removal instead. */
+export function useModelChoices({ removesOnly = false }: { removesOnly?: boolean } = {}): ModelChoicesState {
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const errorMessage = useModelChoiceErrorMessage()
   const query = useQuery({ queryKey: ["model-choices"], queryFn: api.getModelChoices })
   const mutation = useMutation({
-    mutationFn: (fields: ModelChoiceField[]) => api.resetModelChoices(fields, query.data?.revision ?? 0),
+    mutationFn: (fields: SettingsChoicePath[]) => api.resetModelChoices(fields, query.data?.revision ?? 0),
     onSuccess: async (choices) => {
       queryClient.setQueryData(["model-choices"], choices)
       await refreshModelChoiceReads(queryClient)
-      toast.success(t`Shipped default restored.`)
+      toast.success(removesOnly ? t`Saved choice removed.` : t`Shipped default restored.`)
     },
     onError: async (error) => {
       await refreshModelChoiceReads(queryClient)
+      if (removesOnly) {
+        const title = t`Unable to remove the saved choice.`
+        const reason = errorMessage(error, title)
+        toast.error(title, { description: reason === title ? undefined : reason })
+        return
+      }
       toast.error(errorMessage(error, t`Unable to restore the shipped default.`))
     },
   })

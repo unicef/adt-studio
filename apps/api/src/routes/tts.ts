@@ -508,7 +508,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
       let readyIds: Set<string>
       try {
         const { config, language: sourceLanguage } = getSourceLanguage(storage, booksDir, safeLabel, configPath)
-        readyIds = storage.readSnapshot(() => new Set(reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [language], profiles: loadCoreTtsProfiles(getConfigDir(configPath)), promptsDir, bookDir: path.join(resolvedBooksDir, safeLabel), persist: false })[0].entries.map((entry) => entry.id)))
+        readyIds = storage.readSnapshot(() => new Set(reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [language], profiles: loadCoreTtsProfiles(getConfigDir(configPath), booksDir), promptsDir, bookDir: path.join(resolvedBooksDir, safeLabel), persist: false })[0].entries.map((entry) => entry.id)))
       } finally {
         storage.close()
       }
@@ -667,7 +667,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         safeLabel,
         configPath
       )
-      reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [normalizedLanguage], profiles: loadCoreTtsProfiles(getConfigDir(configPath)), promptsDir, bookDir: path.join(path.resolve(booksDir), safeLabel) })
+      reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [normalizedLanguage], profiles: loadCoreTtsProfiles(getConfigDir(configPath), booksDir), promptsDir, bookDir: path.join(path.resolve(booksDir), safeLabel) })
       const languageEntries = getCatalogEntriesForLanguage(
         storage,
         sourceLanguage,
@@ -688,7 +688,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
       }
 
       const configDir = getConfigDir(configPath)
-      const voiceMaps = loadVoicesConfig(configDir)
+      const voiceMaps = loadVoicesConfig(configDir, booksDir)
       const profile = resolveSpeechVoice(
         normalizedLanguage,
         voiceSlot,
@@ -857,7 +857,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
       const providerConfigs: Record<string, TTSProviderConfig> =
         config.speech?.providers ?? {}
       const configDir = getConfigDir(configPath)
-      const voiceMaps = loadVoicesConfig(configDir)
+      const voiceMaps = loadVoicesConfig(configDir, booksDir)
       const defaultSpeechModel =
         config.speech?.model ?? config.default_speech_generation_model
       const profile = resolveSpeechVoice(
@@ -885,7 +885,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         azureSpeechRegion,
         elevenLabsApiKey,
       })
-      reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [normalizedLanguage], profiles: loadCoreTtsProfiles(getConfigDir(configPath)), promptsDir, bookDir: path.join(path.resolve(booksDir), safeLabel) })
+      reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [normalizedLanguage], profiles: loadCoreTtsProfiles(getConfigDir(configPath), booksDir), promptsDir, bookDir: path.join(path.resolve(booksDir), safeLabel) })
       const languageEntries = getCatalogEntriesForLanguage(
         storage,
         sourceLanguage,
@@ -915,7 +915,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
         c.req.raw.signal.throwIfAborted()
         assertOutputPublication(before, catalogOutputs(storage, safeLabel, booksDir, promptsDir, configPath), [identity])
       }
-      const instructionsMap = loadSpeechInstructions(configDir)
+      const instructionsMap = loadSpeechInstructions(configDir, booksDir)
       const format = resolveSpeechFormat(provider, config.speech?.format)
       // Cross-provider fallback is deliberately primary-only. A secondary
       // narrator is a specific voice the user picked for this book; retrying it
@@ -1500,7 +1500,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
 
       const { config, language: sourceLanguage } = getSourceLanguage(storage, booksDir, safeLabel, configPath)
       const speech = reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [normalizedLanguage],
-        profiles: loadCoreTtsProfiles(getConfigDir(configPath)), promptsDir, bookDir, persist: false })[0]
+        profiles: loadCoreTtsProfiles(getConfigDir(configPath), booksDir), promptsDir, bookDir, persist: false })[0]
       const textPrompt = speech.entries.find((entry) => entry.id === parsed.data.textId)?.speechText ?? undefined
 
       const before = catalogOutputs(storage, safeLabel, booksDir, promptsDir, configPath, { timestamps: true })
@@ -1622,7 +1622,7 @@ export function createTTSRoutes(booksDir: string, configPath?: string, taskServi
           const bookDir = path.join(path.resolve(booksDir), safeLabel)
           const { config, language: sourceLanguage } = getSourceLanguage(storage, booksDir, safeLabel, configPath)
           const speech = reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [normalizedLanguage],
-            profiles: loadCoreTtsProfiles(getConfigDir(configPath)), promptsDir, bookDir, persist: false })[0]
+            profiles: loadCoreTtsProfiles(getConfigDir(configPath), booksDir), promptsDir, bookDir, persist: false })[0]
           const textMap = new Map(speech.entries.map((entry) => [entry.id, entry.speechText ?? ""]))
           let count = 0
           let failed = 0

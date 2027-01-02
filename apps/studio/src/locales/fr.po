@@ -721,6 +721,10 @@ msgstr "{label}. {line}."
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
 
+#. placeholder {0}: providerName(provider)
+msgid "{language} ({0})"
+msgstr "{language} ({0})"
+
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 sur {total} pages fusionnées} one {# sur {total} pages fusionnées} other {# sur {total} pages fusionnées}}"
 
@@ -8974,6 +8978,9 @@ msgstr "Aucun quiz correspondant"
 msgid "No matching sections"
 msgstr "Aucune section correspondante"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "Dans cette version, aucune stratégie de rendu utilisant un modèle ne porte ce nom. Ces choix enregistrés ne sont pas utilisés et s'appliqueront à nouveau si une telle stratégie revient."
+
 msgid "No open comments. New ones land here first."
 msgstr "Aucun commentaire ouvert. Les nouveaux arrivent d’abord ici."
 
@@ -8988,6 +8995,12 @@ msgstr "Aucune autre image dans ce livre"
 
 msgid "No outline entries match the current filter."
 msgstr "Aucune entrée du plan ne correspond au filtre actuel."
+
+msgid "No own effort"
+msgstr "Aucun effort propre"
+
+msgid "No own model"
+msgstr "Aucun modèle propre"
 
 msgid "No page linked"
 msgstr "Aucune page liée"
@@ -11499,6 +11512,12 @@ msgstr "Retirer"
 msgid "Remove {0}"
 msgstr "Supprimer {0}"
 
+msgid "Remove {key}"
+msgstr "Supprimer {key}"
+
+msgid "Remove {lang}"
+msgstr "Supprimer {lang}"
+
 msgid "Remove all"
 msgstr "Tout supprimer"
 
@@ -11561,6 +11580,14 @@ msgstr "Supprimer le terme"
 msgid "Remove the code"
 msgstr "Retirer le code"
 
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Supprimer le modèle enregistré pour {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Supprimer l'effort de raisonnement enregistré pour {0}"
+
 msgid "Remove this block"
 msgstr "Retirer ce bloc"
 
@@ -11575,6 +11602,9 @@ msgstr "supprimé"
 
 msgid "Removed"
 msgstr "Supprimé"
+
+msgid "Removed shipped entries"
+msgstr "Entrées par défaut supprimées"
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Rendez chaque section tapée en une page HTML interactive. Choisissez une stratégie de mise en page qui correspond au livre et laissez le storyboard gérer le reste."
@@ -11783,6 +11813,10 @@ msgstr "Redémarrer la visite"
 
 msgid "Restore"
 msgstr "Restaurer"
+
+#. placeholder {0}: item.name
+msgid "Restore {0}"
+msgstr "Restaurer {0}"
 
 msgid "Restore element"
 msgstr "Restaurer l'élément"
@@ -12281,6 +12315,9 @@ msgstr "Enregistré : {saved}"
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "L’historique enregistré du livre est illisible. Le contenu existant a été conservé. Une récupération de l’historique à partir de données vérifiées est nécessaire avant de générer du nouveau contenu."
 
+msgid "Saved choice removed."
+msgstr "Choix enregistré supprimé."
+
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Le contenu enregistré et les sections des pages sont conservés. Vérifiez les étapes concernées après le changement de langue. Aucune génération ne démarre automatiquement."
 
@@ -12293,9 +12330,6 @@ msgstr "Le contenu enregistré est conservé. Vérifiez les résultats qui dépe
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Le contenu enregistré est indisponible ; votre brouillon est conservé"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Les paramètres de modèles enregistrés ne peuvent pas être lus, donc rien n’a été modifié."
-
 msgid "Saved pages:"
 msgstr "Pages enregistrées :"
 
@@ -12304,6 +12338,9 @@ msgstr "Le Sectionnement enregistré est illisible pour {total} page(s) (20 au m
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Les sections enregistrées ont changé. L’éditeur contenant vos modifications non enregistrées conserve sa version d’origine comme référence. Abandonnez vos modifications pour charger la section actuelle."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Les paramètres enregistrés ne peuvent pas être lus, donc rien n’a été modifié."
 
 msgid "Saved. Almost done."
 msgstr "Enregistré. Presque terminé."
@@ -13033,6 +13070,9 @@ msgstr "Valeur par défaut fournie rétablie."
 
 msgid "Shipped default."
 msgstr "Valeur par défaut fournie."
+
+msgid "Shipped value restored."
+msgstr "Valeur par défaut restaurée."
 
 msgid "Short answer"
 msgstr "Réponse courte"
@@ -14742,6 +14782,9 @@ msgstr "Le petit programme qui affiche vos livres."
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "Le PDF source a changé. Le contenu existant est conservé. Importez le PDF modifié en tant que nouveau livre."
 
+msgid "The speech settings couldn't be saved."
+msgstr "Impossible d’enregistrer les paramètres vocaux."
+
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Le storyboard doit être complété avant de générer {stageName}. Exécutez d'abord l'étape du storyboard."
 
@@ -15774,6 +15817,9 @@ msgstr "Impossible de charger les modèles par tâche."
 msgid "Unable to load the task-specific model defaults."
 msgstr "Impossible de charger les modèles par défaut propres à chaque tâche."
 
+msgid "Unable to remove the saved choice."
+msgstr "Impossible de supprimer le choix enregistré."
+
 msgid "Unable to render PDF preview."
 msgstr "Impossible d'afficher l'aperçu du PDF."
 
@@ -15785,6 +15831,9 @@ msgstr "Impossible de réinitialiser le prompt global."
 
 msgid "Unable to restore the shipped default."
 msgstr "Impossible de rétablir la valeur par défaut fournie."
+
+msgid "Unable to restore the shipped value."
+msgstr "Impossible de restaurer la valeur par défaut."
 
 msgid "Unable to save global prompt."
 msgstr "Impossible d'enregistrer le prompt global."
@@ -15818,6 +15867,9 @@ msgstr "Non assigné"
 
 msgid "Unavailable"
 msgstr "Indisponible"
+
+msgid "Unavailable render strategies"
+msgstr "Stratégies de rendu indisponibles"
 
 msgid "Uncategorized"
 msgstr "Non catégorisé"
@@ -16120,8 +16172,24 @@ msgstr "Utilisez la dernière activité enregistrée complète à la place de ce
 msgid "Use the exported pages"
 msgstr "Utiliser les pages exportées"
 
+#. placeholder {0}: providerName(key)
+msgid "Use the shipped {0} voice for {lang}"
+msgstr "Utiliser la voix {0} par défaut pour {lang}"
+
 msgid "Use the shipped default for {label}"
 msgstr "Utiliser la valeur par défaut fournie pour {label}"
+
+msgid "Use the shipped guidance for {key}"
+msgstr "Utiliser les consignes par défaut pour {key}"
+
+msgid "Use the shipped model for {label}"
+msgstr "Utiliser le modèle par défaut fourni pour {label}"
+
+msgid "Use the shipped prompt for {key}"
+msgstr "Utiliser le prompt par défaut pour {key}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Utiliser l’effort de raisonnement par défaut fourni pour {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Utilisez la barre latérale à gauche pour ouvrir n'importe quelle étape du pipeline. Chaque étape a sa propre page où vous pouvez examiner son contenu, configurer ses paramètres et lancer une exécution. Les cartes ci-dessous reflètent cette navigation — cliquez sur une carte pour accéder directement à la page de cette étape."

@@ -721,6 +721,10 @@ msgstr "{label}. {line}."
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
 
+#. placeholder {0}: providerName(provider)
+msgid "{language} ({0})"
+msgstr "{language} ({0})"
+
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 nga {total} faqe të bashkuara} one {# nga {total} faqe të bashkuara} other {# nga {total} faqe të bashkuara}}"
 
@@ -8974,6 +8978,9 @@ msgstr "Nuk ka kuize përputhëse"
 msgid "No matching sections"
 msgstr "Nuk ka seksione përputhëse"
 
+msgid "No model-using render strategy has this name in this version. These saved choices are not used, and apply again if one returns."
+msgstr "Në këtë version, asnjë strategji interpretimi që përdor model nuk e ka këtë emër. Këto zgjedhje të ruajtura nuk përdoren dhe do të zbatohen përsëri nëse kthehet një e tillë."
+
 msgid "No open comments. New ones land here first."
 msgstr "Nuk ka komente të hapura. Të rejat vijnë së pari këtu."
 
@@ -8988,6 +8995,12 @@ msgstr "Nuk ka imazhe të tjera në këtë libër"
 
 msgid "No outline entries match the current filter."
 msgstr "Asnjë hyrje e strukturës nuk përputhet me filtrin aktual."
+
+msgid "No own effort"
+msgstr "Pa përpjekje të vetën"
+
+msgid "No own model"
+msgstr "Pa model të vetin"
 
 msgid "No page linked"
 msgstr "Nuk ka faqe të lidhur"
@@ -11499,6 +11512,12 @@ msgstr "Hiq"
 msgid "Remove {0}"
 msgstr "Hiq {0}"
 
+msgid "Remove {key}"
+msgstr "Hiq {key}"
+
+msgid "Remove {lang}"
+msgstr "Hiq {lang}"
+
 msgid "Remove all"
 msgstr "Hiq të gjitha"
 
@@ -11561,6 +11580,14 @@ msgstr "Hiq termin"
 msgid "Remove the code"
 msgstr "Hiqe kodin"
 
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Hiq modelin e ruajtur për {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Hiq përpjekjen e arsyetimit të ruajtur për {0}"
+
 msgid "Remove this block"
 msgstr "Hiq këtë bllok"
 
@@ -11575,6 +11602,9 @@ msgstr "hequr"
 
 msgid "Removed"
 msgstr "Hequr"
+
+msgid "Removed shipped entries"
+msgstr "Hyrjet e parazgjedhura të hequra"
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Renderoni çdo seksion të shtypur në një faqe HTML interaktive. Zgjidhni një strategji paraqitjeje që përshtatet me librin dhe lini storyboard-in të kujdeset për pjesën tjetër."
@@ -11783,6 +11813,10 @@ msgstr "Rifillo turin"
 
 msgid "Restore"
 msgstr "Rikthe"
+
+#. placeholder {0}: item.name
+msgid "Restore {0}"
+msgstr "Rikthe {0}"
 
 msgid "Restore element"
 msgstr "Rikthe elementin"
@@ -12281,6 +12315,9 @@ msgstr "U ruajt: {saved}"
 msgid "Saved book history is unreadable. Existing content has been retained. Verified history recovery is required before generating new content."
 msgstr "Historiku i ruajtur i librit është i palexueshëm. Përmbajtja ekzistuese është ruajtur. Historiku duhet të rikuperohet nga të dhëna të verifikuara para se të gjenerohet përmbajtje e re."
 
+msgid "Saved choice removed."
+msgstr "Zgjedhja e ruajtur u hoq."
+
 msgid "Saved content and page sections are kept. Review the affected stages after changing the language. No generation starts automatically."
 msgstr "Përmbajtja e ruajtur dhe seksionet e faqeve ruhen. Rishikoni fazat e prekura pas ndryshimit të gjuhës. Asnjë gjenerim nuk fillon automatikisht."
 
@@ -12293,9 +12330,6 @@ msgstr "Përmbajtja e ruajtur ruhet. Rishikoni rezultatet që varen nga gjuha pa
 msgid "Saved content is unavailable; your draft is retained"
 msgstr "Përmbajtja e ruajtur nuk është e disponueshme; drafti yt ruhet"
 
-msgid "Saved model settings can't be read, so nothing was changed."
-msgstr "Cilësimet e ruajtura të modeleve nuk mund të lexohen, prandaj nuk u ndryshua asgjë."
-
 msgid "Saved pages:"
 msgstr "Faqet e ruajtura:"
 
@@ -12304,6 +12338,9 @@ msgstr "Seksionimi i ruajtur nuk mund të lexohet në {total} faqe (shfaqen deri
 
 msgid "Saved sections changed. Your unsaved editor is retained against its original version. Discard your edits to load the current section."
 msgstr "Seksionet e ruajtura kanë ndryshuar. Redaktori me ndryshimet tuaja të paruajtura mban versionin fillestar si referencë. Hidhni poshtë ndryshimet për të ngarkuar seksionin aktual."
+
+msgid "Saved settings can't be read, so nothing was changed."
+msgstr "Cilësimet e ruajtura nuk mund të lexohen, prandaj nuk u ndryshua asgjë."
 
 msgid "Saved. Almost done."
 msgstr "U ruajt. Gati mbaroi."
@@ -13033,6 +13070,9 @@ msgstr "U rikthye vlera e parazgjedhur e ofruar."
 
 msgid "Shipped default."
 msgstr "Vlera e parazgjedhur e ofruar."
+
+msgid "Shipped value restored."
+msgstr "Vlera e parazgjedhur u rikthye."
 
 msgid "Short answer"
 msgstr "Përgjigje e shkurtër"
@@ -14742,6 +14782,9 @@ msgstr "Programi i vogël që shfaq librat tuaj."
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "PDF-ja burimore ka ndryshuar. Përmbajtja ekzistuese mbahet. Importojeni PDF-në e ndryshuar si një libër të ri."
 
+msgid "The speech settings couldn't be saved."
+msgstr "Cilësimet e të folurit nuk u ruajtën dot."
+
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "Storyboard duhet të plotësohet para gjenerimit të {stageName}. Ekzekuto fazën Storyboard fillimisht."
 
@@ -15774,6 +15817,9 @@ msgstr "Modelet për detyrë nuk mund të ngarkoheshin."
 msgid "Unable to load the task-specific model defaults."
 msgstr "Parazgjedhjet e modeleve sipas detyrës nuk mund të ngarkoheshin."
 
+msgid "Unable to remove the saved choice."
+msgstr "Zgjedhja e ruajtur nuk mund të hiqej."
+
 msgid "Unable to render PDF preview."
 msgstr "Pamja paraprake e PDF nuk mund të shfaqet."
 
@@ -15785,6 +15831,9 @@ msgstr "Nuk mund të resetohet prompti global."
 
 msgid "Unable to restore the shipped default."
 msgstr "Vlera e parazgjedhur e ofruar nuk mund të rikthehej."
+
+msgid "Unable to restore the shipped value."
+msgstr "Vlera e parazgjedhur nuk u rikthye dot."
 
 msgid "Unable to save global prompt."
 msgstr "Nuk mund të ruhet prompti global."
@@ -15818,6 +15867,9 @@ msgstr "Pa caktim"
 
 msgid "Unavailable"
 msgstr "Nuk disponohet"
+
+msgid "Unavailable render strategies"
+msgstr "Strategji interpretimi të padisponueshme"
 
 msgid "Uncategorized"
 msgstr "Pa kategori"
@@ -16120,8 +16172,24 @@ msgstr "Përdorni të gjithë aktivitetin e fundit të ruajtur në vend të kët
 msgid "Use the exported pages"
 msgstr "Përdorni faqet e eksportuara"
 
+#. placeholder {0}: providerName(key)
+msgid "Use the shipped {0} voice for {lang}"
+msgstr "Përdor zërin e parazgjedhur të {0} për {lang}"
+
 msgid "Use the shipped default for {label}"
 msgstr "Përdor vlerën e parazgjedhur të ofruar për {label}"
+
+msgid "Use the shipped guidance for {key}"
+msgstr "Përdor udhëzimet e parazgjedhura për {key}"
+
+msgid "Use the shipped model for {label}"
+msgstr "Përdor modelin e parazgjedhur të ofruar për {label}"
+
+msgid "Use the shipped prompt for {key}"
+msgstr "Përdor kërkesën e parazgjedhur për {key}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Përdor përpjekjen e arsyetimit të parazgjedhur të ofruar për {label}"
 
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Përdor shiritin anësor majtas për të hapur çdo fazë të linjës. Çdo fazë ka faqen e saj ku mund të shqyrtosh përmbajtjen, të konfigurosh cilësimet dhe të nisësh një ekzekutim. Kartat më poshtë pasqyrojnë atë navigim — kliko një kartë për të kaluar direkt te faqja e asaj faze."

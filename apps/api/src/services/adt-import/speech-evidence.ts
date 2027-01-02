@@ -50,6 +50,7 @@ export function stampImportedSpeechEvidence(
       configDir: options.configPath
         ? path.join(path.dirname(options.configPath), "config")
         : path.resolve("config"),
+      booksRoot: resolvedBooksDir,
       kinds: ["audio", "timestamps", "preparation"],
     })
     const byKind = (kind: OutputStatus["identity"]["kind"]) => new Map(outputs

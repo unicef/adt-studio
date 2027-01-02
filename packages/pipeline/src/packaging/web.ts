@@ -23,7 +23,7 @@ import { pathToFileURL } from "node:url"
 import { parseDocument, DomUtils } from "htmlparser2"
 import temml from "temml"
 import type { Storage } from "@adt/storage"
-import { bookAssetExists, withBookWriter } from "@adt/storage"
+import { bookAssetExists, speechChoiceOverrides, withBookWriter } from "@adt/storage"
 import type {
   ContentNodeData,
   PageSectioningSection,
@@ -114,6 +114,9 @@ export interface PackageAdtWebOptions {
   preparePublication?: (stagingRoot: string, result: PackageAdtWebResult) => Promise<() => void>
   promptsDir?: string
   configDir?: string
+  /** The books root whose Settings choices lay over the shipped Speech maps.
+   * Required whenever `config` is given, as Speech is then resolved. */
+  booksRoot?: string
   bookDir: string
   label: string
   language: string
@@ -256,6 +259,8 @@ export interface ComputePackagingInputHashOptions {
   config: Record<string, unknown>
   promptsDir?: string
   configDir?: string
+  /** The books root whose committed Speech choices are part of the basis. */
+  booksRoot: string
 }
 
 export function computePackagingInputHash(options: ComputePackagingInputHashOptions): string {
@@ -311,6 +316,9 @@ export function computePackagingInputHash(options: ComputePackagingInputHashOpti
     if (!directory) continue
     hash.update(JSON.stringify(collectDirectoryFingerprint(directory).sort((a, b) => a[0].localeCompare(b[0])).map(([file]) => [file, hashValue(fs.readFileSync(path.join(directory, file), "utf8"))])))
   }
+  // The user's committed Speech choices (SPEC-0011 S) lay over the shipped
+  // config files above, so they are part of the same basis.
+  hash.update(hashValue(speechChoiceOverrides(options.booksRoot)))
 
   // 4. Sign-language metadata. Assigning or reassigning a video only updates
   // SQLite, so the videos directory fingerprint below does not detect it.
@@ -521,12 +529,13 @@ async function buildWebPackage(
   const catalog = { ...snapshot, entries: snapshot.entries.filter((entry) => !entry.locations?.length || entry.locations.some((location) => location.group === "glossary" ? features?.glossary !== false : location.group === "quizzes" ? features?.quizzes !== false : true)) }
   // Packaging is a projection: opening/exporting does not save a catalog,
   // accept warnings, or change derivation/review evidence.
+  if (options.config && !options.booksRoot) throw new Error("packageAdtWeb: booksRoot is required with config to resolve Speech settings")
   const resolvedSpeech = options.config ? reconcileSpeechInputs({ storage, config: options.config, sourceLanguage: language,
-    languages: outputLanguages, profiles: loadCoreTtsProfiles(options.configDir ?? path.resolve("config")),
+    languages: outputLanguages, profiles: loadCoreTtsProfiles(options.configDir ?? path.resolve("config"), options.booksRoot!),
     promptsDir: options.promptsDir ?? path.resolve("prompts"), bookDir, persist: false }) : undefined
   const speechEntries = (lang: string) => ((resolvedSpeech?.find((item) => item.language === lang) ?? getCoreTtsCatalog(storage, lang))?.entries ?? []).filter((entry) => eligibleIds.has(entry.id))
   const freshness = options.config ? readOutputCatalog({ storage, config: options.config, bookDir,
-    promptsDir: options.promptsDir ?? path.resolve("prompts"), configDir: options.configDir ?? path.resolve("config") }) : []
+    promptsDir: options.promptsDir ?? path.resolve("prompts"), configDir: options.configDir ?? path.resolve("config"), booksRoot: options.booksRoot! }) : []
   const included = new Set<string>()
   // Keep the complete inventory: a shared image can belong to a page outside
   // this part. Reuse it only within this build, never across saved changes.

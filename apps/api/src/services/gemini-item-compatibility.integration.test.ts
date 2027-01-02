@@ -29,12 +29,12 @@ function audio() {
 }
 function statuses() {
   const db = storage()
-  try { return readOutputCatalog({ storage: db, config: loadBookConfig(label, root, configPath()), bookDir: db.bookDir!, promptsDir, configDir: path.join(root, "config") }) }
+  try { return readOutputCatalog({ storage: db, config: loadBookConfig(label, root, configPath()), bookDir: db.bookDir!, booksRoot: root, promptsDir, configDir: path.join(root, "config") }) }
   finally { db.close() }
 }
 function statusesWith(config: ReturnType<typeof loadBookConfig>) {
   const db = storage()
-  try { return readOutputCatalog({ storage: db, config, bookDir: db.bookDir!, promptsDir, configDir: path.join(root, "config") }) }
+  try { return readOutputCatalog({ storage: db, config, bookDir: db.bookDir!, booksRoot: root, promptsDir, configDir: path.join(root, "config") }) }
   finally { db.close() }
 }
 function generate(options: { voiceSlot?: "primary" | "secondary"; alignment?: boolean; signal?: AbortSignal; replace?: boolean } = {}) {

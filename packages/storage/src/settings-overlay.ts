@@ -15,7 +15,12 @@
  * Writers run inside `withSettingsWriter`, which serializes them across
  * processes. Each change names its field; a change of a field that changed
  * after the client's `expectedRevision` is refused with per-path evidence,
- * while changes of other fields proceed.
+ * while changes of other fields proceed. Task choices (cut G2) are paths
+ * `tasks.<configKey>.model|reasoning_effort` in the same document and revision:
+ * a v1 pointer is read as having none. Speech map entries (cut G3) are
+ * structured paths `{ map, provider?, language }` in the same document and
+ * revision: a v1 or v2 pointer is read as having none, and every commit
+ * writes v3.
  */
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
@@ -23,11 +28,24 @@ import path from "node:path"
 import {
   G1_FIELDS,
   ModelChoicesDocument,
+  TASK_CHOICE_IDS,
+  TASK_CHOICE_KEYS,
   type ModelChoiceChangedAt,
   type ModelChoiceField,
   type ModelChoiceFieldState,
+  type ModelChoicePath,
   type ModelChoiceValues,
   type ModelChoicesSnapshot,
+  type SpeechChoicePath,
+  type SpeechChoicesChangedAt,
+  type SpeechChoicesValues,
+  type StrategyChoicePath,
+  type StrategyChoicesChangedAt,
+  type StrategyChoicesValues,
+  type TaskChoiceFieldStates,
+  type TaskChoiceKey,
+  type TaskChoicesChangedAt,
+  type TaskChoicesValues,
 } from "@adt/types"
 import { withSettingsWriter } from "./settings-writer.js"
 
@@ -61,7 +79,7 @@ export class SettingsUnreadableError extends Error {
     const folder = settingsFolderOf(file)
     const backUp = `stop every ADT Studio app or server using this books folder and back up the whole folder ${folder}. `
     super(conflictingRevision === undefined
-      ? `SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed. `
+      ? `SETTINGS_UNREADABLE: Saved Settings choices in ${file} cannot be read. Nothing was changed. `
         + `To recover, ${backUp}`
         + `Then either choose a file in its history folder that you have checked is a valid saved revision, `
         + `move every history file numbered higher than it out of the history folder and keep those files with the backup, `
@@ -70,7 +88,7 @@ export class SettingsUnreadableError extends Error {
         + `a higher-numbered copy left in history stops later saves), `
         + `or, to start again from the shipped defaults, move the whole folder aside. `
         + `Keep the backup, then reload Settings.`
-      : `SETTINGS_UNREADABLE: Model choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
+      : `SETTINGS_UNREADABLE: Settings choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
         + `than the one being kept, usually because an older revision was restored while higher-numbered copies stayed in history. `
         + `Nothing was changed, and the current choices are still used. `
         + `To save again, ${backUp}`
@@ -82,7 +100,7 @@ export class SettingsUnreadableError extends Error {
 
 export class SettingsConflictError extends Error {
   readonly code = "SETTINGS_CONFLICT"
-  constructor(readonly fields: ModelChoiceField[], readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
+  constructor(readonly fields: Array<ModelChoicePath | StrategyChoicePath | SpeechChoicePath>, readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
     super("SETTINGS_CONFLICT: These settings were changed elsewhere since you loaded them. Your changes are kept; review the current values and save again.")
     this.name = "SettingsConflictError"
   }
@@ -115,7 +133,23 @@ function retainsHistory(dir: string): boolean {
   }
 }
 
-type Committed ={ revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; bytes: Buffer | null }
+type Committed = {
+  revision: number
+  fields: ModelChoiceValues
+  changedAt: ModelChoiceChangedAt
+  tasks: TaskChoicesValues
+  taskChangedAt: TaskChoicesChangedAt
+  speech: SpeechChoicesValues
+  speechChangedAt: SpeechChoicesChangedAt
+  strategies: StrategyChoicesValues
+  strategyChangedAt: StrategyChoicesChangedAt
+  bytes: Buffer | null
+}
+
+const noSpeech = (): { speech: SpeechChoicesValues; speechChangedAt: SpeechChoicesChangedAt } => ({
+  speech: { voices: {}, instructions: {}, core_tts_profiles: {} },
+  speechChangedAt: { voices: {}, instructions: {}, core_tts_profiles: {} },
+})
 
 function readCommitted(dir: string): Committed {
   const file = path.join(dir, POINTER)
@@ -128,22 +162,69 @@ function readCommitted(dir: string): Committed {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new SettingsUnreadableError(file, error)
     // Retained history proves a pointer was committed: its loss is not "nothing chosen".
     if (retainsHistory(dir)) throw new SettingsUnreadableError(file, new Error("the committed pointer is missing"))
-    return { revision: 0, fields: {}, changedAt: {}, bytes: null }
+    return { revision: 0, fields: {}, changedAt: {}, tasks: {}, taskChangedAt: {}, ...noSpeech(), strategies: {}, strategyChangedAt: {}, bytes: null }
   }
   try {
     const doc = ModelChoicesDocument.parse(JSON.parse(bytes.toString("utf8")))
-    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, bytes }
+    const tasks = "tasks" in doc ? { tasks: doc.tasks, taskChangedAt: doc.taskChangedAt } : { tasks: {}, taskChangedAt: {} }
+    const speech = "speech" in doc ? { speech: doc.speech, speechChangedAt: doc.speechChangedAt } : noSpeech()
+    const strategies = "speech" in doc
+      ? { strategies: doc.strategies ?? {}, strategyChangedAt: doc.strategyChangedAt ?? {} }
+      : { strategies: {}, strategyChangedAt: {} }
+    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, ...tasks, ...speech, ...strategies, bytes }
   } catch (error) { throw new SettingsUnreadableError(file, error) }
 }
 
+/** A dictionary's own entry for `key`, never an inherited member: provider,
+ * language and task keys are user data, so a key such as `constructor` must
+ * read as absent until the document holds it. */
+const own = <T>(entries: Record<string, T>, key: string): T | undefined =>
+  Object.prototype.hasOwnProperty.call(entries, key) ? entries[key] : undefined
+/** The own entry for `key`, created as an own property when missing. */
+const ownOrCreate = <T>(entries: Record<string, T>, key: string, make: () => T): T => {
+  const found = own(entries, key)
+  if (found !== undefined) return found
+  return (entries[key] = make())
+}
+
+type Entry = { state: ModelChoiceFieldState["state"]; value: unknown } | undefined
+const stateOf = (entry: Entry, changedAt: number | undefined): ModelChoiceFieldState =>
+  entry && entry.state !== "absent" ? { state: entry.state, value: entry.value, changedAt: changedAt ?? 0 } : { state: "absent", changedAt: changedAt ?? 0 }
+
 function snapshotOf(committed: Committed): ModelChoicesSnapshot {
   const fields = {} as Record<ModelChoiceField, ModelChoiceFieldState>
-  for (const field of G1_FIELDS) {
-    const entry = committed.fields[field]
-    const changedAt = committed.changedAt[field] ?? 0
-    fields[field] = entry ? { state: entry.state, value: entry.value, changedAt } : { state: "absent", changedAt }
+  for (const field of G1_FIELDS) fields[field] = stateOf(committed.fields[field], committed.changedAt[field])
+  const tasks: Record<string, TaskChoiceFieldStates> = {}
+  for (const id of TASK_CHOICE_IDS) {
+    tasks[id] = {
+      model: stateOf(own(committed.tasks, id)?.model, own(committed.taskChangedAt, id)?.model),
+      reasoning_effort: stateOf(own(committed.tasks, id)?.reasoning_effort, own(committed.taskChangedAt, id)?.reasoning_effort),
+    }
   }
-  return { revision: committed.revision, fields }
+  const { speech, speechChangedAt } = committed
+  const listed = (entries: Record<string, Entry>, changed: Record<string, number>): Record<string, ModelChoiceFieldState> =>
+    Object.fromEntries([...new Set([...Object.keys(entries), ...Object.keys(changed)])].map(key => [key, stateOf(own(entries, key), own(changed, key))]))
+  const voices = Object.fromEntries([...new Set([...Object.keys(speech.voices), ...Object.keys(speechChangedAt.voices)])]
+    .map(provider => [provider, listed(own(speech.voices, provider) ?? {}, own(speechChangedAt.voices, provider) ?? {})]))
+  const strategyNames = [...new Set([...Object.keys(committed.strategies), ...Object.keys(committed.strategyChangedAt)])]
+  const strategies: Record<string, TaskChoiceFieldStates> = Object.fromEntries(strategyNames.map((name) => {
+    const values = own(committed.strategies, name), changed = own(committed.strategyChangedAt, name)
+    return [name, { model: stateOf(values?.model, changed?.model), reasoning_effort: stateOf(values?.reasoning_effort, changed?.reasoning_effort) }]
+  }))
+  return {
+    revision: committed.revision, fields, tasks, strategies,
+    speech: { voices, instructions: listed(speech.instructions, speechChangedAt.instructions), core_tts_profiles: listed(speech.core_tts_profiles, speechChangedAt.core_tts_profiles) },
+  }
+}
+
+/** A path's place in the document: a G1 field, or a task's model or effort. */
+function parsePath(path: ModelChoicePath): { field: ModelChoiceField } | { task: string; key: TaskChoiceKey } {
+  if ((G1_FIELDS as readonly string[]).includes(path)) return { field: path as ModelChoiceField }
+  const match = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(path)
+  if (!match || !TASK_CHOICE_IDS.includes(match[1]) || !(TASK_CHOICE_KEYS as readonly string[]).includes(match[2])) {
+    throw new Error(`Unknown model choice path: ${path}`)
+  }
+  return { task: match[1], key: match[2] as TaskChoiceKey }
 }
 
 /** The committed choices for one books root; takes no admission. */
@@ -158,9 +239,42 @@ export function modelChoiceOverrides(booksRoot: string): Partial<Record<ModelCho
   return Object.fromEntries(G1_FIELDS.flatMap(field => fields[field] ? [[field, fields[field]!.value]] : []))
 }
 
+/** The committed Speech entries to lay over the shipped maps. A `null` value
+ * is the user's removal of that entry: the key is deleted from the map. */
+export interface SpeechChoiceOverrides {
+  voices: Record<string, Record<string, unknown>>
+  instructions: Record<string, string | null>
+  core_tts_profiles: Record<string, string | null>
+}
+export function speechChoiceOverrides(booksRoot: string): SpeechChoiceOverrides {
+  const { speech } = readCommitted(settingsDirFor(booksRoot))
+  const values = <T>(entries: Record<string, { value: T } | undefined>): Record<string, T> =>
+    Object.fromEntries(Object.entries(entries).flatMap(([key, entry]) => entry ? [[key, entry.value]] : []))
+  return {
+    voices: Object.fromEntries(Object.entries(speech.voices).map(([provider, languages]) => [provider, values(languages)])),
+    instructions: values(speech.instructions),
+    core_tts_profiles: values(speech.core_tts_profiles),
+  }
+}
+
+/** `field` is a G1 field or a task path (`tasks.<configKey>.model|reasoning_effort`). */
 export type ModelChoiceChange =
-  | { field: ModelChoiceField; action: "set"; value: unknown }
-  | { field: ModelChoiceField; action: "reset" }
+  | { field: ModelChoicePath; action: "set"; value: unknown }
+  | { field: ModelChoicePath; action: "reset" }
+/** One Speech entry. The caller validates the value against the entry's schema;
+ * `null` records the user's removal of a shipped entry. */
+export type SpeechChoiceChange =
+  | { speech: SpeechChoicePath; action: "set"; value: unknown }
+  | { speech: SpeechChoicePath; action: "reset" }
+/** One render-strategy field, by strategy name. The caller validates the value;
+ * `null` is an explicit "no own model" or "no own effort". */
+export type StrategyChoiceChange =
+  | { strategy: StrategyChoicePath; action: "set"; value: unknown }
+  | { strategy: StrategyChoicePath; action: "reset" }
+type AnyChoiceChange = ModelChoiceChange | StrategyChoiceChange | SpeechChoiceChange
+
+/** Where a change lives in the document: its values and revisions objects and key. */
+type Slot = { values: Record<string, unknown>; revisions: Record<string, number>; key: string }
 
 function syncDirectory(dir: string): void {
   if (process.platform === "win32") return
@@ -198,35 +312,84 @@ function retainCommitted(dir: string, committed: Committed): void {
  * committed snapshot, or the current one when nothing changes. The caller
  * validates each value against its field before calling.
  */
-export function commitModelChoices(booksRoot: string, expectedRevision: number, changes: ModelChoiceChange[]): ModelChoicesSnapshot {
+export function commitModelChoices(booksRoot: string, expectedRevision: number, changes: AnyChoiceChange[]): ModelChoicesSnapshot {
   const dir = settingsDirFor(booksRoot)
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   return withSettingsWriter(dir, () => {
     const committed = readCommitted(dir)
-    const stale = [...new Set(changes.map(change => change.field))]
-      .filter(field => expectedRevision > committed.revision || (committed.changedAt[field] ?? 0) > expectedRevision)
-    if (stale.length) throw new SettingsConflictError(stale, expectedRevision, snapshotOf(committed))
-
     const fields: Record<string, unknown> = { ...committed.fields }
     const changedAt: Record<string, number> = { ...committed.changedAt }
+    const tasks: Record<string, Record<string, unknown>> = Object.fromEntries(Object.entries(committed.tasks).map(([id, entry]) => [id, { ...entry }]))
+    const taskChangedAt: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(committed.taskChangedAt).map(([id, entry]) => [id, { ...entry }]))
+    const speech = {
+      voices: Object.fromEntries(Object.entries(committed.speech.voices).map(([provider, entries]) => [provider, { ...entries }])) as Record<string, Record<string, unknown>>,
+      instructions: { ...committed.speech.instructions } as Record<string, unknown>,
+      core_tts_profiles: { ...committed.speech.core_tts_profiles } as Record<string, unknown>,
+    }
+    const speechChangedAt = {
+      voices: Object.fromEntries(Object.entries(committed.speechChangedAt.voices).map(([provider, entries]) => [provider, { ...entries }])) as Record<string, Record<string, number>>,
+      instructions: { ...committed.speechChangedAt.instructions } as Record<string, number>,
+      core_tts_profiles: { ...committed.speechChangedAt.core_tts_profiles } as Record<string, number>,
+    }
+    const strategies: Record<string, Record<string, unknown>> = Object.fromEntries(Object.entries(committed.strategies).map(([name, entry]) => [name, { ...entry }]))
+    const strategyChangedAt: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(committed.strategyChangedAt).map(([name, entry]) => [name, { ...entry }]))
+    // A slot's objects are the working copies; created only when a change is applied.
+    const slotOf = (change: AnyChoiceChange, create: boolean): Slot | undefined => {
+      if ("strategy" in change) {
+        const at = change.strategy
+        const values = create ? ownOrCreate(strategies, at.strategy, () => ({})) : own(strategies, at.strategy)
+        const revisions = create ? ownOrCreate(strategyChangedAt, at.strategy, () => ({})) : own(strategyChangedAt, at.strategy)
+        return values || revisions ? { values: values ?? {}, revisions: revisions ?? {}, key: at.field } : undefined
+      }
+      if ("speech" in change) {
+        const at = change.speech
+        if (at.map === "voices") {
+          const values = create ? ownOrCreate(speech.voices, at.provider, () => ({})) : own(speech.voices, at.provider)
+          const revisions = create ? ownOrCreate(speechChangedAt.voices, at.provider, () => ({})) : own(speechChangedAt.voices, at.provider)
+          return values || revisions ? { values: values ?? {}, revisions: revisions ?? {}, key: at.language } : undefined
+        }
+        return { values: speech[at.map], revisions: speechChangedAt[at.map], key: at.language }
+      }
+      const at = parsePath(change.field)
+      if ("field" in at) return { values: fields, revisions: changedAt, key: at.field }
+      const values = create ? ownOrCreate(tasks, at.task, () => ({})) : own(tasks, at.task)
+      const revisions = create ? ownOrCreate(taskChangedAt, at.task, () => ({})) : own(taskChangedAt, at.task)
+      return values || revisions ? { values: values ?? {}, revisions: revisions ?? {}, key: at.key } : undefined
+    }
+    const stale = changes.filter(change => {
+      const slot = slotOf(change, false)
+      const at = (slot && own(slot.revisions, slot.key)) ?? 0
+      return expectedRevision > committed.revision || at > expectedRevision
+    })
+    if (stale.length) {
+      throw new SettingsConflictError(stale.map(change => "speech" in change ? change.speech : "strategy" in change ? change.strategy : change.field), expectedRevision, snapshotOf(committed))
+    }
+
     const next = committed.revision + 1
     let changed = false
     for (const change of changes) {
-      const current = committed.fields[change.field]
+      const { values, revisions, key } = slotOf(change, true)!
+      const current = own(values, key) as { state: string; value: unknown } | undefined
       if (change.action === "reset") {
         if (!current) continue
-        delete fields[change.field]
+        delete values[key]
       } else {
         if (current?.state === "user" && JSON.stringify(current.value) === JSON.stringify(change.value)) continue
-        fields[change.field] = { state: "user", value: change.value }
+        values[key] = { state: "user", value: change.value }
       }
-      changedAt[change.field] = next
+      revisions[key] = next
       changed = true
     }
     if (!changed) return snapshotOf(committed)
+    for (const id of Object.keys(tasks)) if (!Object.keys(tasks[id]).length) delete tasks[id]
+    for (const provider of Object.keys(speech.voices)) if (!Object.keys(speech.voices[provider]).length) delete speech.voices[provider]
+    for (const name of Object.keys(strategies)) if (!Object.keys(strategies[name]).length) delete strategies[name]
+    // Written only once a strategy was ever changed, so a file without one
+    // keeps the exact shape earlier v3 writers produced.
+    const strategySection = Object.keys(strategies).length || Object.keys(strategyChangedAt).length ? { strategies, strategyChangedAt } : {}
 
     // Validation failure here is a caller bug; it happens before any write.
-    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v1", revision: next, fields, changedAt })
+    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v3", revision: next, fields, changedAt, tasks, taskChangedAt, speech, speechChangedAt, ...strategySection })
     const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`)
     const pointer = path.join(dir, POINTER)
     const prepared = path.join(dir, `${POINTER}.tmp-${randomUUID()}`)
@@ -245,6 +408,6 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
       throw new SettingsNotSavedError(error)
     }
     try { syncDirectory(dir) } catch (error) { throw new SettingsOutcomeUnknownError(error) }
-    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, bytes })
+    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, tasks: tasks as TaskChoicesValues, taskChangedAt: taskChangedAt as TaskChoicesChangedAt, speech: speech as SpeechChoicesValues, speechChangedAt: speechChangedAt as SpeechChoicesChangedAt, strategies: strategies as StrategyChoicesValues, strategyChangedAt: strategyChangedAt as StrategyChoicesChangedAt, bytes })
   })
 }

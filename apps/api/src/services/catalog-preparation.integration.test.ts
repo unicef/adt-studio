@@ -60,7 +60,7 @@ it("replaces a legacy translation and its speech text together without stale rep
     db.putNodeData("text-catalog-translation", "fr-FR", { ...translated, entries: translated.entries.map(({ source: _source, input: _input, ...entry }) => entry) })
     db.putNodeData("core-tts-catalog", "fr-FR", { ...prepared, entries: prepared.entries.map(({ source: _source, input: _input, ...entry }) => entry) })
     db.putNodeData("web-rendering", "pg001", { sections: [{ sectionIndex: 0, sectionId: "pg001_sec001", sectionType: "content", reasoning: "", html: '<p data-id="a">Changed sentence</p><p data-id="b">World</p>' }] })
-    const read = () => readOutputCatalog({ storage: db, config: loadBookConfig(label, options().booksDir, options().configPath), bookDir: db.bookDir!, promptsDir: options().promptsDir, configDir: path.join(root, "config") })
+    const read = () => readOutputCatalog({ storage: db, config: loadBookConfig(label, options().booksDir, options().configPath), bookDir: db.bookDir!, booksRoot: options().booksDir, promptsDir: options().promptsDir, configDir: path.join(root, "config") })
     const targets = read().filter(output => output.identity.id === "a" && output.identity.language === "fr-FR" && ["translation", "preparation"].includes(output.identity.kind))
     expect(targets).toHaveLength(2)
     expect(targets.every(output => output.protected)).toBe(true)
@@ -89,7 +89,7 @@ it("prepares translated speech in current source order after a move, independent
   expect(prompt).toContain("ENTRY|b|Monde|Bonjour|")
   const verify = storage()
   try {
-    const outputs = readOutputCatalog({ storage: verify, config: loadBookConfig(label, options().booksDir, options().configPath), bookDir: verify.bookDir!, promptsDir: options().promptsDir, configDir: path.join(root, "config") })
+    const outputs = readOutputCatalog({ storage: verify, config: loadBookConfig(label, options().booksDir, options().configPath), bookDir: verify.bookDir!, booksRoot: options().booksDir, promptsDir: options().promptsDir, configDir: path.join(root, "config") })
     const preparation = outputs.filter((output) => output.identity.kind === "preparation" && output.identity.language === "fr-FR")
     expect(preparation).toHaveLength(2)
     expect(preparation.every((output) => !output.warnings.some((warning) => warning.reason.startsWith("preparation-")))).toBe(true)

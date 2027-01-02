@@ -11,7 +11,7 @@ export function catalogOutputs(storage: Storage, label: string, booksDir: string
   if (options.timestamps) config.speech = { ...config.speech, word_highlighting: true }
   return readOutputCatalog({ storage, config, kinds: options.kinds,
     bookDir: path.join(path.resolve(booksDir), label), promptsDir,
-    configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"),
+    configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: booksDir,
   })
 }
 

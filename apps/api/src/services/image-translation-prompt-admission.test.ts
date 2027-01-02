@@ -148,7 +148,7 @@ image_translation:
   function liveEs() {
     const storage = createBookStorage(LABEL, tmpDir)
     try {
-      const statuses = readOutputCatalog({ storage, config: loadBookConfig(LABEL, tmpDir, configPath()), bookDir: path.join(tmpDir, LABEL),
+      const statuses = readOutputCatalog({ storage, config: loadBookConfig(LABEL, tmpDir, configPath()), bookDir: path.join(tmpDir, LABEL), booksRoot: tmpDir,
         promptsDir, configDir: path.join(tmpDir, "config"), kinds: ["image-translation"] })
       return statuses.find((status) => status.identity.id === "pg001_im001" && status.identity.language === "es")!
     } finally { storage.close() }

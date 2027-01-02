@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import type { ReasoningEffort, TaskModelsResponse } from "@adt/types"
+import type { ModelChoicesSnapshot, ReasoningEffort, TaskModelsResponse, UnavailableStrategyChoices } from "@adt/types"
 import { api } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 import { refreshModelChoiceReads, useModelChoiceErrorMessage } from "../modelChoices"
@@ -19,8 +19,10 @@ export interface TaskModelsSave {
 }
 
 export interface TaskModelsState {
-  data: TaskModelsResponse | undefined
-  inherited?: TaskModelsResponse
+  /** `choices` is present on the global screen, where task rows are Settings choices. */
+  data: (TaskModelsResponse & { choices?: ModelChoicesSnapshot; unavailableStrategies?: UnavailableStrategyChoices[] }) | undefined
+  /** The global pins a book inherits, with the choices that make some of them the user's. */
+  inherited?: TaskModelsResponse & { choices?: ModelChoicesSnapshot }
   isLoading: boolean
   isError: boolean
   isSaving: boolean
@@ -39,12 +41,14 @@ export function useTaskModels(): TaskModelsState {
   const mutation = useMutation({
     mutationFn: async ({ changes, defaultReasoningEffort }: TaskModelsSave) => {
       let latest: TaskModelsResponse | undefined
+      // Settings model choices, each sent with the revision this screen loaded:
+      // every path is checked on its own, so one Save may change several.
+      const loaded = query.data?.choices.revision ?? 0
       if (defaultReasoningEffort !== undefined) {
-        // A Settings model choice: sent with the revision this screen loaded.
-        latest = await api.updateDefaultReasoningEffort(defaultReasoningEffort, query.data?.choices.revision ?? 0)
+        latest = await api.updateDefaultReasoningEffort(defaultReasoningEffort, loaded)
       }
       for (const { id, ...change } of changes) {
-        latest = await api.updateTaskModel(id, change)
+        latest = await api.updateTaskModel(id, change, loaded)
       }
       return latest
     },

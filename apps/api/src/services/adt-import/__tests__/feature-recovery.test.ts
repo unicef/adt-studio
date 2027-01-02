@@ -754,7 +754,7 @@ describe("imported translation and speech stage completion", () => {
         return readOutputCatalog({
           storage,
           config: loadBookConfig(session.label, booksDir),
-          bookDir: path.join(booksDir, session.label),
+          bookDir: path.join(booksDir, session.label), booksRoot: booksDir,
           promptsDir,
           configDir: path.resolve("config"),
           kinds: ["preparation"],
@@ -793,7 +793,7 @@ describe("imported translation and speech stage completion", () => {
       entries,
       language: "en",
       config: buildCoreTtsPreparationConfig(loadBookConfig(session.label, booksDir)),
-      profile: resolveCoreTtsProfile("en", loadCoreTtsProfiles(path.resolve("config"))),
+      profile: resolveCoreTtsProfile("en", loadCoreTtsProfiles(path.resolve("config"), booksDir)),
       llmModel: llmModel as never,
       previous: imported,
     })
@@ -811,7 +811,7 @@ describe("imported translation and speech stage completion", () => {
         return readOutputCatalog({
           storage,
           config: loadBookConfig(session.label, booksDir),
-          bookDir: path.join(booksDir, session.label),
+          bookDir: path.join(booksDir, session.label), booksRoot: booksDir,
           promptsDir,
           configDir: path.resolve("config"),
           kinds: ["audio"],

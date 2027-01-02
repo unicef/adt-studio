@@ -9,6 +9,7 @@ import type { PackagingStatus, SectioningModeState } from "@adt/types"
 import type { PromptRevision } from "@adt/types"
 import { PromptFamilyReadMetadata, PromptFamilyRestoreInventory, PromptFamilyRestorePreview, PromptFamilyRestoreRequest, PromptFamilyWriteErrorBody, PromptFamilyWriteSuccessMetadata } from "@adt/types"
 import type { PromptFamilyFailedOutcome, PromptFamilyOperation, PromptFamilyReadState, PromptFamilyRestoreTarget, PromptFamilySettledOutcome } from "@adt/types"
+import type { SpeechChoicesResponse, TextMapChoicesWrite, VoicesChoicesWrite } from "@adt/types"
 import { sectioningErrorMessage } from "@/lib/sectioning-error"
 import { isElectron } from "@/lib/utils"
 import { readEventStream } from "@/api/sse"
@@ -57,7 +58,7 @@ import type {
   SpecializedModelDefaultsResponse,
   TaskModelsWithChoicesResponse,
   ModelChoicesSnapshot,
-  ModelChoiceField,
+  SettingsChoicePath,
   CloudflareAuthMethod,
   CloudflareConnectionDeleteResponse,
   CloudflareConnectionResources,
@@ -2787,7 +2788,7 @@ export const api = {
   getModelChoices: () => request<ModelChoicesSnapshot>(`/config/model-choices`),
 
   /** Remove the choices of `fields`: their shipped defaults apply again. */
-  resetModelChoices: (fields: ModelChoiceField[], expectedRevision: number) =>
+  resetModelChoices: (fields: SettingsChoicePath[], expectedRevision: number) =>
     request<ModelChoicesSnapshot>(`/config/model-choices/reset`, {
       method: "POST",
       body: JSON.stringify({ fields, expectedRevision }),
@@ -2796,10 +2797,16 @@ export const api = {
   getTaskModels: () =>
     request<TaskModelsWithChoicesResponse>(`/config/task-models`),
 
-  updateTaskModel: (id: string, change: { model?: string | null; reasoningEffort?: ReasoningEffort | null }) =>
-    request<TaskModelsResponse>(`/config/task-models`, {
+  /** A built-in step task's own model or effort is a Settings model choice:
+   * sent with the revision the screen loaded, checked per path. */
+  updateTaskModel: (
+    id: string,
+    change: { model?: string | null; reasoningEffort?: ReasoningEffort | null },
+    expectedRevision: number,
+  ) =>
+    request<TaskModelsWithChoicesResponse>(`/config/task-models`, {
       method: "PUT",
-      body: JSON.stringify({ id, ...change }),
+      body: JSON.stringify({ id, ...change, expectedRevision }),
     }),
 
   updateDefaultReasoningEffort: (reasoningEffort: ReasoningEffort | null, expectedRevision: number) =>
@@ -2811,28 +2818,35 @@ export const api = {
   getSpeechInstructions: () =>
     request<Record<string, string>>("/speech-config/instructions"),
 
-  updateSpeechInstructions: (data: Record<string, string>) =>
-    request<Record<string, string>>("/speech-config/instructions", {
+  /** The three global Speech maps as resolved, the shipped files alone, and
+   *  the committed choices with the revision to send back (SPEC-0011 S). */
+  getSpeechChoices: () =>
+    request<SpeechChoicesResponse>("/speech-config/choices"),
+
+  /** Saves only the entries sent, with the revision the client loaded; a
+   *  changed entry answers 409 SETTINGS_CONFLICT and nothing is written. */
+  updateSpeechInstructions: (changes: TextMapChoicesWrite["changes"], expectedRevision: number) =>
+    request<SpeechChoicesResponse>("/speech-config/instructions", {
       method: "PUT",
-      body: JSON.stringify(data),
+      body: JSON.stringify({ changes, expectedRevision }),
     }),
 
   getCoreTtsProfiles: () =>
     request<Record<string, string>>("/speech-config/core-tts-profiles"),
 
-  updateCoreTtsProfiles: (data: Record<string, string>) =>
-    request<Record<string, string>>("/speech-config/core-tts-profiles", {
+  updateCoreTtsProfiles: (changes: TextMapChoicesWrite["changes"], expectedRevision: number) =>
+    request<SpeechChoicesResponse>("/speech-config/core-tts-profiles", {
       method: "PUT",
-      body: JSON.stringify(data),
+      body: JSON.stringify({ changes, expectedRevision }),
     }),
 
   getVoiceMappings: () =>
     request<VoiceMappings>("/speech-config/voices"),
 
-  updateVoiceMappings: (data: VoiceMappings) =>
-    request<VoiceMappings>("/speech-config/voices", {
+  updateVoiceMappings: (changes: VoicesChoicesWrite["changes"], expectedRevision: number) =>
+    request<SpeechChoicesResponse>("/speech-config/voices", {
       method: "PUT",
-      body: JSON.stringify(data),
+      body: JSON.stringify({ changes, expectedRevision }),
     }),
 
   /** Human-readable names for the opaque ElevenLabs voice IDs in voices.yaml.

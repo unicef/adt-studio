@@ -2591,7 +2591,7 @@ async function runCaptionsStep(
     // kind, language and voice inside each page's transaction is 3x slower.
     const readOutputs = () => readOutputCatalog({ storage, config: loadBookConfig(label, booksDir, configPath),
       bookDir: path.join(path.resolve(booksDir), label), promptsDir,
-      configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), kinds: ["caption"] })
+      configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: booksDir, kinds: ["caption"] })
     const captured = readOutputs()
     const pages = storage.getPages()
     const totalPages = pages.length
@@ -2937,7 +2937,7 @@ function readRunOutputs(label: string, options: StageRunOptions, storage: Storag
   if (options.fromStage === "easy-read" && options.toStage === "easy-read") config.easy_read = { ...config.easy_read, enabled: true }
   return readOutputCatalog({ storage, config,
     bookDir: path.join(path.resolve(options.booksDir), label), promptsDir: options.promptsDir,
-    configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config"),
+    configDir: options.configPath ? path.join(path.dirname(options.configPath), "config") : path.resolve("config"), booksRoot: options.booksDir,
     admittedImageTranslation, admittedPreparation, admittedCatalogTranslation })
 }
 
@@ -3240,7 +3240,7 @@ async function runTranslateStep(
       ? path.join(path.dirname(configPath), "config")
       : path.resolve(process.cwd(), "config")
     let admittedProfiles: { profiles: CoreTtsProfiles } | { error: unknown }
-    try { admittedProfiles = { profiles: loadCoreTtsProfiles(coreTtsConfigDir) } }
+    try { admittedProfiles = { profiles: loadCoreTtsProfiles(coreTtsConfigDir, booksDir) } }
     catch (error) { admittedProfiles = { error } }
     let preparationAdmission:
       | { kind: "static"; prompts: PromptEngine }
@@ -3423,7 +3423,7 @@ async function runTranslateStep(
       if ("error" in admittedProfiles) throw admittedProfiles.error
       profiles = admittedProfiles.profiles
     } else {
-      profiles = loadCoreTtsProfiles(coreTtsConfigDir)
+      profiles = loadCoreTtsProfiles(coreTtsConfigDir, booksDir)
     }
     const admittedPreparation: AdmittedPreparationInputs | undefined = preparationAdmission.kind === "static"
       ? { config: { ...coreTtsConfig, promptSignature: undefined }, profiles, prompts: preparationAdmission.prompts }
@@ -3685,7 +3685,7 @@ async function runSpeechStep(
     )
 
     reconcileSpeechInputs({ storage, config, sourceLanguage: language, languages: outputLanguages,
-      profiles: loadCoreTtsProfiles(configDir),
+      profiles: loadCoreTtsProfiles(configDir, booksDir),
       promptsDir: options.promptsDir, bookDir })
 
     // Resolve actual requested-language display text before checking for work.
@@ -3708,8 +3708,8 @@ async function runSpeechStep(
     progress.emit({ type: "step-start", step: "tts" })
     progress.emit({ type: "step-progress", step: "tts", message: "Preparing audio..." })
 
-    const voiceMaps = loadVoicesConfig(configDir)
-    const instructionsMap = loadSpeechInstructions(configDir)
+    const voiceMaps = loadVoicesConfig(configDir, booksDir)
+    const instructionsMap = loadSpeechInstructions(configDir, booksDir)
 
     const speechModel =
       config.speech?.model ?? config.default_speech_generation_model

@@ -73,7 +73,7 @@ export function useBookModelSettings(bookLabel: string): ModelsTableProps & { on
 
   const { bookTasks, inheritedTasks } = useMemo((): {
     bookTasks?: TaskModelsResponse
-    inheritedTasks?: TaskModelsResponse
+    inheritedTasks?: TaskModelsState["inherited"]
   } => {
     if (!platform || !bookConfig) return {}
     const clearedByBook = (path: string[]) => readPath(bookConfig, path) === null
@@ -90,7 +90,9 @@ export function useBookModelSettings(bookLabel: string): ModelsTableProps & { on
       inheritedTasks: {
         defaultModel: platform.defaultModel,
         defaultReasoningEffort: clearedByBook(["default_reasoning_effort"]) ? null : platform.defaultReasoningEffort,
-        // The global pins as written: the book's own default LLM decides which apply.
+        // The global pins as written: the book's own default LLM decides which
+        // apply, except a task model the user chose in Settings, which always does.
+        choices: platform.choices,
         tasks: (platform.configuredTasks ?? platform.tasks).map((task) => ({
           ...task,
           model: clearedByBook(taskConfigPath(task, "model")) ? null : task.model,
