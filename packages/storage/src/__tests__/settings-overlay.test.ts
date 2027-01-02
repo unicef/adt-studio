@@ -218,6 +218,70 @@ describe("history and committed authority", () => {
     // History copies revisions only at the next save, so revision 1 (and the damaged copy) are what it holds.
     expect(fs.readdirSync(path.join(aside, "history")).sort()).toEqual(["1.json", "9.json"])
   })
+
+  it("restoring an older revision needs the higher-numbered copies moved out first; the collision names itself and the root folder", () => {
+    const models = ["openai:gpt-5.4", "anthropic:claude-sonnet-4-6", "openai:gpt-6.1-sol", "openai:gpt-5.4-mini"]
+    models.forEach((model, revision) => commitModelChoices(books, revision, [set("default_model", model)]))
+    const historyDir = (root: string) => path.join(settingsDirFor(root), "history")
+    const bytesOf = (folder: string) => Object.fromEntries(fs.readdirSync(folder, { recursive: true, encoding: "utf8" }).sort()
+      .filter(name => fs.statSync(path.join(folder, name)).isFile()).map(name => [name, fs.readFileSync(path.join(folder, name)).toString("base64")]))
+    expect(fs.readdirSync(historyDir(books)).sort()).toEqual(["1.json", "2.json", "3.json"])
+    fs.writeFileSync(pointer(), "{")
+    const unreadable = caught(() => readModelChoices(books))
+    expect(unreadable).toBeInstanceOf(SettingsUnreadableError)
+    // The pointer diagnostic names the root settings folder for the backup, and the move before the restore.
+    expect(unreadable.message).toContain(`back up the whole folder ${dir}.`)
+    expect(unreadable.message).toMatch(/move every history file numbered higher than it out of the history folder/)
+    expect(unreadable.message).toMatch(/and only then copy the chosen file to models\.json/)
+
+    // Negative, on an identical copy of the books folder: restore 2 but omit the move.
+    const omitted = path.join(base, "books-omitted-move")
+    fs.cpSync(books, omitted, { recursive: true })
+    fs.copyFileSync(path.join(historyDir(omitted), "2.json"), path.join(settingsDirFor(omitted), "models.json"))
+    expect(commitModelChoices(omitted, 2, [set("default_model", "openai:gpt-5.4")]).revision).toBe(3)
+    const olderThree = fs.readFileSync(path.join(historyDir(omitted), "3.json"))
+    const collision = caught(() => commitModelChoices(omitted, 3, [set("default_model", "anthropic:claude-sonnet-4-6")]))
+    expect(collision).toBeInstanceOf(SettingsUnreadableError)
+    expect((collision as SettingsUnreadableError).code).toBe("SETTINGS_UNREADABLE")
+    // Distinct from an unreadable pointer: the copy is readable but conflicts, and the choices still read.
+    expect(collision.message).not.toMatch(/cannot be read/)
+    expect(collision.message).toMatch(/is readable but holds a different revision 3/)
+    expect(collision.message).toContain(path.join(historyDir(omitted), "3.json"))
+    expect(collision.message).toContain(`back up the whole folder ${settingsDirFor(omitted)}.`)
+    expect(collision.message).not.toContain(`back up the whole folder ${historyDir(omitted)}`)
+    expect(collision.message).toMatch(/move every history file numbered 3 or higher out of the history folder/)
+    expect(readModelChoices(omitted).revision).toBe(3)
+    expect(fs.readFileSync(path.join(historyDir(omitted), "3.json"))).toEqual(olderThree)
+    // The collision's own steps clear it: back up, move 3 and higher out, save twice.
+    const omittedBackup = path.join(base, "omitted-backup")
+    fs.cpSync(settingsDirFor(omitted), omittedBackup, { recursive: true })
+    fs.renameSync(path.join(historyDir(omitted), "3.json"), path.join(omittedBackup, "moved-3.json"))
+    expect(commitModelChoices(omitted, 3, [set("default_model", "anthropic:claude-sonnet-4-6")]).revision).toBe(4)
+    expect(commitModelChoices(omitted, 4, [set("default_model", "openai:gpt-6.1-sol")]).revision).toBe(5)
+    expect(fs.readFileSync(path.join(omittedBackup, "moved-3.json"))).toEqual(olderThree)
+    expect(fs.readFileSync(path.join(omittedBackup, "history", "3.json"))).toEqual(olderThree)
+
+    // Follow the complete instructions: back up the whole folder, move the higher copies out, then restore 2.
+    const backup = path.join(base, "settings-backup")
+    fs.cpSync(dir, backup, { recursive: true })
+    const backedUp = bytesOf(backup)
+    const lower = { "1.json": fs.readFileSync(path.join(historyDir(books), "1.json")), "2.json": fs.readFileSync(path.join(historyDir(books), "2.json")) }
+    const movedOut = path.join(backup, "moved-out-of-history")
+    fs.mkdirSync(movedOut)
+    fs.renameSync(path.join(historyDir(books), "3.json"), path.join(movedOut, "3.json"))
+    fs.copyFileSync(path.join(historyDir(books), "2.json"), pointer())
+    expect(readModelChoices(books).fields.default_model).toMatchObject({ value: "anthropic:claude-sonnet-4-6" })
+    // At least two successive writes succeed, and a third continues the history.
+    expect(commitModelChoices(books, 2, [set("default_model", "openai:gpt-5.4")]).revision).toBe(3)
+    expect(commitModelChoices(books, 3, [set("default_model", "anthropic:claude-sonnet-4-6")]).revision).toBe(4)
+    expect(commitModelChoices(books, 4, [reset("default_model")]).revision).toBe(5)
+    // Every backed-up byte is unchanged, the moved copy is kept byte for byte, lower history is immutable.
+    expect(Object.fromEntries(Object.entries(bytesOf(backup)).filter(([name]) => !name.startsWith("moved-out-of-history")))).toEqual(backedUp)
+    expect(fs.readFileSync(path.join(movedOut, "3.json")).toString("base64")).toBe(backedUp[path.join("history", "3.json")])
+    expect(fs.readFileSync(path.join(historyDir(books), "1.json"))).toEqual(lower["1.json"])
+    expect(fs.readFileSync(path.join(historyDir(books), "2.json"))).toEqual(lower["2.json"])
+    expect(fs.readdirSync(historyDir(books)).sort()).toEqual(["1.json", "2.json", "3.json", "4.json"])
+  })
 })
 
 describe("failed publication", () => {

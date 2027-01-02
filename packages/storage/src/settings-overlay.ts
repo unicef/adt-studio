@@ -51,16 +51,31 @@ function settingsFolderOf(file: string): string {
 
 export class SettingsUnreadableError extends Error {
   readonly code = "SETTINGS_UNREADABLE"
-  constructor(readonly file: string, cause: unknown) {
+  /** `conflictingRevision` marks a readable history copy that differs from the
+   * committed revision of that number, rather than an unreadable pointer. */
+  constructor(readonly file: string, cause: unknown, readonly conflictingRevision?: number) {
     // Removing the pointer does not recover once history holds a copy: a lost
-    // pointer with history is itself unreadable. Nothing here is repaired automatically.
+    // pointer with history is itself unreadable. A restored older revision reuses
+    // the numbers above it, so copies above it must leave history before the
+    // restore. Nothing here is repaired, moved or deleted automatically.
     const folder = settingsFolderOf(file)
-    super(`SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed. `
-      + `To recover, stop every ADT Studio app or server using this books folder and back up the whole folder ${folder}. `
-      + `Then either choose a file in its history folder that you have checked is a valid saved revision and copy it to models.json `
-      + `(a higher number alone does not prove a file is valid; choices saved after the one you restore are lost), `
-      + `or, to start again from the shipped defaults, move the whole folder aside. `
-      + `Keep the backup, then reload Settings.`, { cause })
+    const backUp = `stop every ADT Studio app or server using this books folder and back up the whole folder ${folder}. `
+    super(conflictingRevision === undefined
+      ? `SETTINGS_UNREADABLE: Saved model choices in ${file} cannot be read. Nothing was changed. `
+        + `To recover, ${backUp}`
+        + `Then either choose a file in its history folder that you have checked is a valid saved revision, `
+        + `move every history file numbered higher than it out of the history folder and keep those files with the backup, `
+        + `and only then copy the chosen file to models.json `
+        + `(a higher number alone does not prove a file is valid; choices saved after the one you restore are lost; `
+        + `a higher-numbered copy left in history stops later saves), `
+        + `or, to start again from the shipped defaults, move the whole folder aside. `
+        + `Keep the backup, then reload Settings.`
+      : `SETTINGS_UNREADABLE: Model choices cannot be saved. The history copy ${file} is readable but holds a different revision ${conflictingRevision} `
+        + `than the one being kept, usually because an older revision was restored while higher-numbered copies stayed in history. `
+        + `Nothing was changed, and the current choices are still used. `
+        + `To save again, ${backUp}`
+        + `Then move every history file numbered ${conflictingRevision} or higher out of the history folder and keep those files with the backup. `
+        + `Keep the backup, then reload Settings.`, { cause })
     this.name = "SettingsUnreadableError"
   }
 }
@@ -172,7 +187,7 @@ function retainCommitted(dir: string, committed: Committed): void {
   try { writeExclusive(file, committed.bytes) }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
-    if (!fs.readFileSync(file).equals(committed.bytes)) throw new SettingsUnreadableError(file, new Error("a retained revision differs from the committed one"))
+    if (!fs.readFileSync(file).equals(committed.bytes)) throw new SettingsUnreadableError(file, new Error("a retained revision differs from the committed one"), committed.revision)
     return
   }
   syncDirectory(historyDir)
