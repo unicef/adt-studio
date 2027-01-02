@@ -8947,6 +8947,12 @@ msgstr "Aucune autre image dans ce livre"
 msgid "No outline entries match the current filter."
 msgstr "Aucune entrée du plan ne correspond au filtre actuel."
 
+msgid "No own effort"
+msgstr "Aucun effort propre"
+
+msgid "No own model"
+msgstr "Aucun modèle propre"
+
 msgid "No page linked"
 msgstr "Aucune page liée"
 
@@ -9223,6 +9229,9 @@ msgstr "Introuvables : part.json, config.yaml et le PDF"
 
 msgid "Not generated"
 msgstr "Non généré"
+
+msgid "Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns."
+msgstr "Absentes des stratégies de rendu de cette version. Ces choix enregistrés ne sont pas utilisés et s'appliquent à nouveau si une stratégie portant ce nom revient."
 
 msgid "Not included"
 msgstr "Non inclus"
@@ -11512,6 +11521,14 @@ msgstr "Supprimer le terme"
 
 msgid "Remove the code"
 msgstr "Retirer le code"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Supprimer le modèle enregistré pour {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Supprimer l'effort de raisonnement enregistré pour {0}"
 
 msgid "Remove this block"
 msgstr "Retirer ce bloc"
@@ -15750,6 +15767,9 @@ msgstr "Non assigné"
 
 msgid "Unavailable"
 msgstr "Indisponible"
+
+msgid "Unavailable render strategies"
+msgstr "Stratégies de rendu indisponibles"
 
 msgid "Uncategorized"
 msgstr "Non catégorisé"

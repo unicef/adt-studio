@@ -82,6 +82,10 @@ export function withChoicesSnapshot(raw: unknown, choices: ModelChoicesSnapshot)
   const laid = withModelChoices(raw, Object.fromEntries(
     G1_FIELDS.flatMap(field => choices.fields[field].state === "absent" ? [] : [[field, choices.fields[field].value]]),
   ))
+  return withStrategyChoices(withTaskChoices(laid, choices), choices)
+}
+
+function withTaskChoices(laid: unknown, choices: ModelChoicesSnapshot): unknown {
   const tasks = Object.entries(choices.tasks ?? {}).filter(([, paths]) => TASK_CHOICE_KEYS.some(key => paths[key].state !== "absent"))
   if (!tasks.length) return laid
   const base = laid && typeof laid === "object" && !Array.isArray(laid) ? { ...(laid as Record<string, unknown>) } : {}
@@ -102,6 +106,39 @@ export function withChoicesSnapshot(raw: unknown, choices: ModelChoicesSnapshot)
 
 type ModelBlock = { model?: unknown; reasoning_effort?: unknown }
 const isBlock = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value)
+const own = (entries: unknown, key: string): unknown =>
+  isBlock(entries) && Object.prototype.hasOwnProperty.call(entries, key) ? entries[key] : undefined
+/** A strategy with a task model row: `llm` or `activity`. */
+const isModelStrategy = (strategy: unknown): strategy is Record<string, unknown> =>
+  isBlock(strategy) && (strategy.render_type === "llm" || strategy.render_type === "activity")
+
+/**
+ * Lay render-strategy choices into `render_strategies.<name>.config`, only
+ * where `<name>` is already an `llm` or `activity` strategy of `laid`. Nothing
+ * is created: a choice for a name that is missing, renamed or retyped is kept
+ * in the store, unapplied. A `null` choice removes that key.
+ */
+function withStrategyChoices(laid: unknown, choices: ModelChoicesSnapshot): unknown {
+  const chosen = Object.entries(choices.strategies ?? {}).filter(([, paths]) => TASK_CHOICE_KEYS.some(key => paths[key].state !== "absent"))
+  if (!chosen.length || !isBlock(laid) || !isBlock(laid.render_strategies)) return laid
+  const shipped = laid.render_strategies
+  let next: Record<string, unknown> | undefined
+  for (const [name, paths] of chosen) {
+    const strategy = own(shipped, name)
+    if (!isModelStrategy(strategy)) continue
+    const config: Record<string, unknown> = isBlock(strategy.config) ? { ...strategy.config } : {}
+    for (const key of TASK_CHOICE_KEYS) {
+      const entry = paths[key]
+      if (entry.state === "absent") continue
+      if (entry.value === null) delete config[key]
+      else config[key] = entry.value
+    }
+    next ??= { ...shipped }
+    const { config: _previous, ...rest } = strategy
+    next[name] = Object.keys(config).length || strategy.config !== undefined ? { ...rest, config } : rest
+  }
+  return next ? { ...laid, render_strategies: next } : laid
+}
 
 /**
  * `withApplicableTaskModels` for a config laid with `choices`: a shipped or
@@ -113,9 +150,9 @@ const isBlock = (value: unknown): value is Record<string, unknown> => !!value &&
  */
 export function withApplicableChoices(config: AppConfig, choices: ModelChoicesSnapshot | null, bookOverrides: Record<string, unknown> | null): AppConfig {
   const applicable = withApplicableTaskModels(config)
-  if (applicable === config || !choices?.tasks) return applicable
+  if (applicable === config || !choices) return applicable
   const next = { ...applicable } as Record<string, unknown>
-  for (const [id, paths] of Object.entries(choices.tasks)) {
+  for (const [id, paths] of Object.entries(choices.tasks ?? {})) {
     const book = bookOverrides?.[id]
     const chosen = (key: keyof ModelBlock) =>
       paths[key].state !== "absent" && paths[key].value !== null && !(isBlock(book) && key in book)
@@ -128,6 +165,27 @@ export function withApplicableChoices(config: AppConfig, choices: ModelChoicesSn
     }
     next[id] = restored
   }
+  // The same rule at a strategy's address: a strategy model the user chose
+  // applies with its effort; a book's own strategy config keeps the value rule.
+  const before = (config as Record<string, unknown>).render_strategies
+  const after = next.render_strategies
+  let strategies: Record<string, unknown> | undefined
+  for (const [name, paths] of Object.entries(choices.strategies ?? {})) {
+    const book = own(own(own(bookOverrides, "render_strategies"), name), "config")
+    const chosen = (key: keyof ModelBlock) =>
+      paths[key].state !== "absent" && paths[key].value !== null && !(isBlock(book) && key in book)
+    const model = chosen("model"), effort = chosen("reasoning_effort")
+    const shipped = own(own(before, name), "config")
+    const current = own(after, name)
+    if ((!model && !effort) || !isBlock(shipped) || !isBlock(current)) continue
+    const restored: Record<string, unknown> = { ...(isBlock(current.config) ? current.config : {}) }
+    for (const key of model ? ["model", "reasoning_effort"] as const : ["reasoning_effort"] as const) {
+      if (shipped[key] !== undefined) restored[key] = shipped[key]
+    }
+    strategies ??= { ...(after as Record<string, unknown>) }
+    strategies[name] = { ...current, config: restored }
+  }
+  if (strategies) next.render_strategies = strategies
   return next as AppConfig
 }
 

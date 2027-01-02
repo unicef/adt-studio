@@ -7,7 +7,8 @@ import {
   taskModelApplies,
   taskChoicePath,
   type InheritedModelSource,
-  type ModelChoicePath,
+  type SettingsChoicePath,
+  type UnavailableStrategyChoices,
   type ReasoningEffort,
   type ReasoningEffortSupport,
   type TaskModelEntry,
@@ -53,7 +54,11 @@ export interface TaskModelDrafts {
   defaultModelEffortSupport: ReasoningEffortSupport | null
   /** The task's two Settings choice paths, on the global screen only (a book's
    * task pins are the book's own, saved with the book). */
-  choicePathsOf: (task: TaskModelEntry) => { model: ModelChoicePath; effort: ModelChoicePath } | null
+  choicePathsOf: (task: TaskModelEntry) => { model: SettingsChoicePath; effort: SettingsChoicePath } | null
+  /** Saved render-strategy choices whose strategy is not in the shipped config
+   * (deleted, renamed or retyped): kept unapplied, each path resettable. On
+   * the global screen only. */
+  unavailable: UnavailableStrategyChoices[]
   labelOf: (task: TaskModelEntry) => string
   isCustom: (id: string) => boolean
   isDirty: (id: string) => boolean
@@ -120,7 +125,12 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
   // task model the user chose in Settings always applies, as in the pipeline.
   const userPinned = (id: string) => {
     const task = platformTaskOf(id)
-    const entry = task?.kind === "step" ? taskModels.inherited?.choices?.tasks?.[task.configKey]?.model : undefined
+    const choices = taskModels.inherited?.choices
+    const entry = task?.kind === "step"
+      ? choices?.tasks?.[task.configKey]?.model
+      : task && choices?.strategies && Object.prototype.hasOwnProperty.call(choices.strategies, task.configKey)
+        ? choices.strategies[task.configKey].model
+        : undefined
     return !!entry && entry.state !== "absent" && entry.value !== null
   }
   const platformApplies = (id: string, model: string) => taskModelApplies(model, defaultModel) || userPinned(id)
@@ -201,9 +211,12 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
     isDefaultEffortDirty,
     defaultModelEffortSupport: providers.length > 0 ? reasoningEffortSupportFor(providers, defaultModel) : null,
     choicePathsOf: (task) =>
-      taskModels.data?.choices && task.kind === "step"
-        ? { model: taskChoicePath(task.configKey, "model"), effort: taskChoicePath(task.configKey, "reasoning_effort") }
-        : null,
+      !taskModels.data?.choices
+        ? null
+        : task.kind === "step"
+          ? { model: taskChoicePath(task.configKey, "model"), effort: taskChoicePath(task.configKey, "reasoning_effort") }
+          : { model: { strategy: task.configKey, field: "model" }, effort: { strategy: task.configKey, field: "reasoning_effort" } },
+    unavailable: taskModels.data?.choices ? taskModels.data.unavailableStrategies ?? [] : [],
     labelOf: (task) => taskModelLabel(task, i18n),
     isCustom: (id) => normalized(id).length > 0,
     isDirty,

@@ -8946,6 +8946,12 @@ msgstr "У цій книзі немає інших зображень"
 msgid "No outline entries match the current filter."
 msgstr "Жоден запис структури не відповідає поточному фільтру."
 
+msgid "No own effort"
+msgstr "Без власного рівня міркувань"
+
+msgid "No own model"
+msgstr "Без власної моделі"
+
 msgid "No page linked"
 msgstr "Сторінку не пов'язано"
 
@@ -9222,6 +9228,9 @@ msgstr "Не знайдено: part.json, config.yaml і PDF"
 
 msgid "Not generated"
 msgstr "Не згенеровано"
+
+msgid "Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns."
+msgstr "Їх немає серед стратегій рендерингу цієї версії. Ці збережені варіанти не використовуються і застосуються знову, якщо стратегія з такою назвою повернеться."
 
 msgid "Not included"
 msgstr "Не включено"
@@ -11511,6 +11520,14 @@ msgstr "Прибрати термін"
 
 msgid "Remove the code"
 msgstr "Прибрати код"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Вилучити збережену модель для {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Вилучити збережений рівень міркувань для {0}"
 
 msgid "Remove this block"
 msgstr "Видалити цей блок"
@@ -15749,6 +15766,9 @@ msgstr "Не призначено"
 
 msgid "Unavailable"
 msgstr "Недоступно"
+
+msgid "Unavailable render strategies"
+msgstr "Недоступні стратегії рендерингу"
 
 msgid "Uncategorized"
 msgstr "Без категорії"

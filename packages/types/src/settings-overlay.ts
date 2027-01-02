@@ -155,7 +155,24 @@ export const SpeechChoicesChangedAt = z.object({
 }).strict()
 export type SpeechChoicesChangedAt = z.infer<typeof SpeechChoicesChangedAt>
 
-type Revisions = { revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; tasks?: TaskChoicesValues; taskChangedAt?: TaskChoicesChangedAt; speech?: SpeechChoicesValues; speechChangedAt?: SpeechChoicesChangedAt }
+/** A render strategy's task choices, keyed by the strategy name exactly as the
+ * shipped `config.yaml` writes it under `render_strategies`. A choice applies
+ * only while that name is an `llm` or `activity` strategy of the config it is
+ * laid on; otherwise it is kept, unapplied, and listed as unavailable. */
+const StrategyKey = z.string().min(1).refine((key) => key !== "__proto__", { message: "This key cannot be stored" })
+/** A structured path to one strategy field: never a dotted string, so a name
+ * may contain any character. */
+export const StrategyChoicePath = z.object({ strategy: StrategyKey, field: z.enum(TASK_CHOICE_KEYS) }).strict()
+export type StrategyChoicePath = z.infer<typeof StrategyChoicePath>
+export const StrategyChoicesValues = z.record(StrategyKey, TaskChoiceValues)
+export type StrategyChoicesValues = z.infer<typeof StrategyChoicesValues>
+export const StrategyChoicesChangedAt = z.record(StrategyKey, TaskChoiceChangedAt)
+export type StrategyChoicesChangedAt = z.infer<typeof StrategyChoicesChangedAt>
+/** Any path a Reset or conflict names. */
+export const SettingsChoicePath = z.union([ModelChoicePath, StrategyChoicePath])
+export type SettingsChoicePath = z.infer<typeof SettingsChoicePath>
+
+type Revisions = { revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; tasks?: TaskChoicesValues; taskChangedAt?: TaskChoicesChangedAt; speech?: SpeechChoicesValues; speechChangedAt?: SpeechChoicesChangedAt; strategies?: StrategyChoicesValues; strategyChangedAt?: StrategyChoicesChangedAt }
 function checkRevisions(doc: Revisions, ctx: z.RefinementCtx): void {
   const check = (choice: unknown, changed: number | undefined, path: (string | number)[]) => {
     if (changed !== undefined && changed > doc.revision) {
@@ -168,6 +185,14 @@ function checkRevisions(doc: Revisions, ctx: z.RefinementCtx): void {
   for (const field of G1_FIELDS) check(doc.fields[field], doc.changedAt[field], ["changedAt", field])
   for (const id of TASK_CHOICE_IDS) {
     for (const key of TASK_CHOICE_KEYS) check(doc.tasks?.[id]?.[key], doc.taskChangedAt?.[id]?.[key], ["taskChangedAt", id, key])
+  }
+  const own = <T>(entries: Record<string, T> | undefined, key: string): T | undefined =>
+    entries && Object.prototype.hasOwnProperty.call(entries, key) ? entries[key] : undefined
+  for (const [name, entry] of Object.entries(doc.strategies ?? {})) {
+    for (const key of TASK_CHOICE_KEYS) check(entry[key], own(doc.strategyChangedAt, name)?.[key], ["strategyChangedAt", name, key])
+  }
+  for (const [name, changed] of Object.entries(doc.strategyChangedAt ?? {})) {
+    for (const key of TASK_CHOICE_KEYS) check(undefined, changed[key], ["strategyChangedAt", name, key])
   }
   if (!doc.speech || !doc.speechChangedAt) return
   const { speech, speechChangedAt } = doc
@@ -218,6 +243,9 @@ export const ModelChoicesDocumentV3 = z.object({
   taskChangedAt: TaskChoicesChangedAt,
   speech: SpeechChoicesValues,
   speechChangedAt: SpeechChoicesChangedAt,
+  /** Render-strategy choices. Absent in a v3 file written before they existed. */
+  strategies: StrategyChoicesValues.optional(),
+  strategyChangedAt: StrategyChoicesChangedAt.optional(),
 }).strict().superRefine(checkRevisions)
 
 /** The committed pointer, `models.json`. The only authority for choices. */
@@ -247,6 +275,9 @@ export const ModelChoicesSnapshot = z.object({
     instructions: z.record(z.string(), ModelChoiceFieldState),
     core_tts_profiles: z.record(z.string(), ModelChoiceFieldState),
   }).strict().optional(),
+  /** Every render strategy that holds a choice or was ever changed, with both
+   * paths. A strategy not listed is absent and has never changed. */
+  strategies: z.record(z.string(), TaskChoiceFieldStates).optional(),
 }).strict()
 export type ModelChoicesSnapshot = z.infer<typeof ModelChoicesSnapshot>
 
@@ -277,8 +308,8 @@ export const TaskModelWrite = UpdateTaskModelRequest.innerType().extend(Expected
   })
 export type TaskModelWrite = z.infer<typeof TaskModelWrite>
 export const ResetModelChoicesRequest = z.object({
-  fields: z.array(ModelChoicePath).min(1).max(G1_FIELDS.length + TASK_CHOICE_PATHS.length)
-    .refine(fields => new Set(fields).size === fields.length, { message: "Each field once" }),
+  fields: z.array(SettingsChoicePath).min(1).max(G1_FIELDS.length + TASK_CHOICE_PATHS.length + 512)
+    .refine(fields => new Set(fields.map(field => JSON.stringify(field))).size === fields.length, { message: "Each field once" }),
   ...ExpectedRevision,
 }).strict()
 export type ResetModelChoicesRequest = z.infer<typeof ResetModelChoicesRequest>
@@ -290,7 +321,19 @@ export const SetupAssistantModelResponse = z.object({ model: z.string().nullable
 export type SetupAssistantModelResponse = z.infer<typeof SetupAssistantModelResponse>
 export const SpecializedModelDefaultsResponse = z.object({ imageGeneration: z.string(), speechGeneration: z.string(), choices: ModelChoicesSnapshot })
 export type SpecializedModelDefaultsResponse = z.infer<typeof SpecializedModelDefaultsResponse>
-export const TaskModelsWithChoicesResponse = TaskModelsResponse.extend({ choices: ModelChoicesSnapshot })
+/** A render strategy whose stored choices do not apply: its name is not an
+ * `llm` or `activity` strategy of the shipped config (deleted, renamed or
+ * retyped). Both paths are listed so each can be Reset on its own. */
+export const UnavailableStrategyChoices = z.object({
+  name: z.string().min(1),
+  model: ModelChoiceFieldState,
+  reasoning_effort: ModelChoiceFieldState,
+}).strict()
+export type UnavailableStrategyChoices = z.infer<typeof UnavailableStrategyChoices>
+export const TaskModelsWithChoicesResponse = TaskModelsResponse.extend({
+  choices: ModelChoicesSnapshot,
+  unavailableStrategies: z.array(UnavailableStrategyChoices),
+})
 export type TaskModelsWithChoicesResponse = z.infer<typeof TaskModelsWithChoicesResponse>
 
 /** One Speech write: `set` records the value as the user's choice (kept even
@@ -334,7 +377,7 @@ export type SpeechChoicesResponse = z.infer<typeof SpeechChoicesResponse>
 
 /** Per-path conflict evidence, sent as `details` with `SETTINGS_CONFLICT`. */
 export const ModelChoicesConflictDetails = z.object({
-  fields: z.array(z.union([ModelChoicePath, SpeechChoicePath])).min(1),
+  fields: z.array(z.union([ModelChoicePath, StrategyChoicePath, SpeechChoicePath])).min(1),
   expectedRevision: z.number().int().min(0),
   choices: ModelChoicesSnapshot,
 }).strict()

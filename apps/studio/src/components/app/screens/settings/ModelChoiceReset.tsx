@@ -1,13 +1,13 @@
 import { useLingui } from "@lingui/react/macro"
 import { RotateCcw } from "lucide-react"
-import type { ModelChoicePath } from "@adt/types"
+import type { SettingsChoicePath } from "@adt/types"
 import { Button } from "@/components/ui/button"
 import { isChosen, useModelChoices } from "./modelChoices"
 
 /** Shown only while one of `fields` holds the user's choice. Reset removes the
  * choice and the shipped default applies again, including after updates.
  * `description`, when given, names exactly what is reset (one task field). */
-export function ModelChoiceReset({ fields, label, description, disabled }: { fields: ModelChoicePath[]; label: string; description?: string; disabled?: boolean }) {
+export function ModelChoiceReset({ fields, label, description, disabled }: { fields: SettingsChoicePath[]; label: string; description?: string; disabled?: boolean }) {
   const { t } = useLingui()
   const { choices, isResetting, reset } = useModelChoices()
   if (!fields.some((field) => isChosen(choices, field))) return null

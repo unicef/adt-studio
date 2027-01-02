@@ -8945,6 +8945,12 @@ msgstr "Nenhuma outra imagem neste livro"
 msgid "No outline entries match the current filter."
 msgstr "Nenhuma entrada da estrutura corresponde ao filtro atual."
 
+msgid "No own effort"
+msgstr "Sem esforço próprio"
+
+msgid "No own model"
+msgstr "Sem modelo próprio"
+
 msgid "No page linked"
 msgstr "Nenhuma página vinculada"
 
@@ -9221,6 +9227,9 @@ msgstr "Não encontrado: part.json, config.yaml e o PDF"
 
 msgid "Not generated"
 msgstr "Não gerado"
+
+msgid "Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns."
+msgstr "Não estão nas estratégias de renderização desta versão. Essas escolhas salvas não são usadas e voltam a ser aplicadas se uma estratégia com este nome retornar."
 
 msgid "Not included"
 msgstr "Não incluído"
@@ -11510,6 +11519,14 @@ msgstr "Remover termo"
 
 msgid "Remove the code"
 msgstr "Remover o código"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Remover o modelo salvo de {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Remover o esforço de raciocínio salvo de {0}"
 
 msgid "Remove this block"
 msgstr "Remover este bloco"
@@ -15748,6 +15765,9 @@ msgstr "Não atribuído"
 
 msgid "Unavailable"
 msgstr "Indisponível"
+
+msgid "Unavailable render strategies"
+msgstr "Estratégias de renderização indisponíveis"
 
 msgid "Uncategorized"
 msgstr "Sem categoria"

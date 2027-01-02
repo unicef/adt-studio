@@ -15,6 +15,7 @@ import {
 import { EffortProblemNotice, EffortSelect, useEffortLabel } from "../taskModels/EffortSelect"
 import { Highlight, matchesQuery, normalizeQuery } from "./search"
 import { ModelChoiceReset } from "../ModelChoiceReset"
+import type { UnavailableStrategyChoices } from "@adt/types"
 import {
   InfoTooltip,
   PromptWarning,
@@ -50,6 +51,10 @@ export function ModelsTable(props: ModelsTableProps) {
   const searchRef = useRef<HTMLInputElement>(null)
   const [search, setSearch] = useState("")
   const query = normalizeQuery(search)
+  const visibleUnavailable = tasks.unavailable.filter((strategy) => matchesQuery(query, [strategy.name]))
+  /** A saved strategy value as stored: a value, an explicit "no own" (`null`), or nothing saved. */
+  const savedChoiceText = (entry: UnavailableStrategyChoices["model"], none: string) =>
+    entry.state === "absent" ? "—" : entry.value === null ? none : String(entry.value)
 
   const defaultLabel = t`Default LLM`
   const specializedLabel = t`Task-specific defaults`
@@ -371,6 +376,48 @@ export function ModelsTable(props: ModelsTableProps) {
               })}
             </tbody>
           ))}
+
+          {visibleUnavailable.length > 0 && (
+            <tbody className="max-md:block">
+              <GroupRow>
+                <Trans>Unavailable render strategies</Trans>
+              </GroupRow>
+              {visibleUnavailable.map((strategy) => (
+                <tr key={strategy.name} className={cn(ROW, "border-t border-border/60 hover:bg-muted/25")}>
+                  <td className={CELL}>
+                    <span className="font-mono text-[13px] font-medium">
+                      <Highlight text={strategy.name} query={query} />
+                    </span>
+                  </td>
+                  <td className={cn(CELL, "text-pretty text-[11.5px] text-muted-foreground")}>
+                    <Trans>Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns.</Trans>
+                  </td>
+                  <td className={cn(CELL, "font-mono text-[13px]")}>
+                    {savedChoiceText(strategy.model, t`No own model`)}
+                  </td>
+                  <td className={cn(CELL, "font-mono text-[13px]")}>
+                    {savedChoiceText(strategy.reasoning_effort, t`No own effort`)}
+                  </td>
+                  <td className={cn(CELL, "text-right max-md:text-left")}>
+                    <div className="flex items-center justify-end gap-1 max-md:justify-start">
+                      <ModelChoiceReset
+                        fields={[{ strategy: strategy.name, field: "model" }]}
+                        label={strategy.name}
+                        description={t`Remove the saved model for ${strategy.name}`}
+                        disabled={tasks.busy}
+                      />
+                      <ModelChoiceReset
+                        fields={[{ strategy: strategy.name, field: "reasoning_effort" }]}
+                        label={strategy.name}
+                        description={t`Remove the saved reasoning effort for ${strategy.name}`}
+                        disabled={tasks.busy}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          )}
 
           {visibleSpecialized.length > 0 && (
             <tbody className="max-md:block">

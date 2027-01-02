@@ -8947,6 +8947,12 @@ msgstr "Nuk ka imazhe të tjera në këtë libër"
 msgid "No outline entries match the current filter."
 msgstr "Asnjë hyrje e strukturës nuk përputhet me filtrin aktual."
 
+msgid "No own effort"
+msgstr "Pa përpjekje të vetën"
+
+msgid "No own model"
+msgstr "Pa model të vetin"
+
 msgid "No page linked"
 msgstr "Nuk ka faqe të lidhur"
 
@@ -9223,6 +9229,9 @@ msgstr "Nuk u gjetën: part.json, config.yaml dhe PDF-ja"
 
 msgid "Not generated"
 msgstr "Nuk u gjenerua"
+
+msgid "Not in this version's render strategies. These saved choices are not used, and apply again if a strategy with this name returns."
+msgstr "Nuk janë në strategjitë e interpretimit të këtij versioni. Këto zgjedhje të ruajtura nuk përdoren dhe zbatohen përsëri nëse kthehet një strategji me këtë emër."
 
 msgid "Not included"
 msgstr "Nuk përfshihet"
@@ -11512,6 +11521,14 @@ msgstr "Hiq termin"
 
 msgid "Remove the code"
 msgstr "Hiqe kodin"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved model for {0}"
+msgstr "Hiq modelin e ruajtur për {0}"
+
+#. placeholder {0}: strategy.name
+msgid "Remove the saved reasoning effort for {0}"
+msgstr "Hiq përpjekjen e arsyetimit të ruajtur për {0}"
 
 msgid "Remove this block"
 msgstr "Hiq këtë bllok"
@@ -15750,6 +15767,9 @@ msgstr "Pa caktim"
 
 msgid "Unavailable"
 msgstr "Nuk disponohet"
+
+msgid "Unavailable render strategies"
+msgstr "Strategji interpretimi të padisponueshme"
 
 msgid "Uncategorized"
 msgstr "Pa kategori"

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import type { ModelChoicesSnapshot, ReasoningEffort, TaskModelsResponse } from "@adt/types"
+import type { ModelChoicesSnapshot, ReasoningEffort, TaskModelsResponse, UnavailableStrategyChoices } from "@adt/types"
 import { api } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 import { refreshModelChoiceReads, useModelChoiceErrorMessage } from "../modelChoices"
@@ -20,7 +20,7 @@ export interface TaskModelsSave {
 
 export interface TaskModelsState {
   /** `choices` is present on the global screen, where task rows are Settings choices. */
-  data: (TaskModelsResponse & { choices?: ModelChoicesSnapshot }) | undefined
+  data: (TaskModelsResponse & { choices?: ModelChoicesSnapshot; unavailableStrategies?: UnavailableStrategyChoices[] }) | undefined
   /** The global pins a book inherits, with the choices that make some of them the user's. */
   inherited?: TaskModelsResponse & { choices?: ModelChoicesSnapshot }
   isLoading: boolean
