@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { randomUUID } from "node:crypto"
 import { HTTPException } from "hono/http-exception"
-import { parseBookLabel, PackageOwnershipReceipt } from "@adt/types"
+import { parseBookLabel, PackageOwnershipReceipt, SENDER_OUTPUT_EVIDENCE_FILE } from "@adt/types"
 import type { PackagingWarning } from "@adt/types"
 import { createBookStorage, withBookWriter, recoverSectioningTransition, resolveBookPaths, isBookWriterArtifact } from "@adt/storage"
 import type { Storage } from "@adt/storage"
@@ -11,6 +11,7 @@ import { publishedAdtDirectory, requiredPartRange, resolveReadingOrder, assertDe
 import { collectFilePaths, createZipStream, type ZipStreamOptions } from "./zip-util.js"
 import { readPartInfo } from "./book-service.js"
 import { ensureProjectIdentity } from "./project-identity.js"
+import { readSenderOutputEvidence, type HostInputs } from "./output-receiver-baseline.js"
 import {
   getImportedAdtFeaturesNeedingRegeneration,
   type ImportedAdtFeature,
@@ -238,12 +239,17 @@ function warmDownloadProofs(storage: Storage, bookDir: string, format: "scorm" |
 /** Keep YAML, lifecycle and SQLite from different transitions out of one ZIP.
  * The existing ZIP producer yields while reading larger books, so admission
  * must last until it has finished reading, not merely until it returns a stream. */
-function createProjectZipStream(bookDir: string) {
+function createProjectZipStream(bookDir: string, host?: HostInputs) {
   const artifacts = fs.readdirSync(bookDir).filter(name => isBookWriterArtifact(bookDir, name))
-  return createAdmittedZipStream(bookDir, bookDir, () => ({
-    excludeDirs: new Set([...PROJECT_BACKUP_EXCLUDED_DIRS, ".adt-package-work", ".book-writer.json.recovery", ...artifacts]),
-    excludeFiles: new Set([".book-writer.json", ".book-writer.json.recovery", ...artifacts, ...promptStoreTransientFiles(bookDir)]),
-  }))
+  return createAdmittedZipStream(bookDir, bookDir, () => {
+    const transients = promptStoreTransientFiles(bookDir)
+    const evidence = host ? readSenderOutputEvidence(path.basename(bookDir), path.dirname(bookDir), host, transients) : null
+    return {
+      extraEntries: evidence ? [{ path: SENDER_OUTPUT_EVIDENCE_FILE, data: new TextEncoder().encode(JSON.stringify(evidence)) }] : [],
+      excludeDirs: new Set([...PROJECT_BACKUP_EXCLUDED_DIRS, ".adt-package-work", ".book-writer.json.recovery", ...artifacts]),
+      excludeFiles: new Set([".book-writer.json", ".book-writer.json.recovery", SENDER_OUTPUT_EVIDENCE_FILE, ...artifacts, ...transients]),
+    }
+  })
 }
 
 /**
@@ -311,9 +317,12 @@ export const PROJECT_BACKUP_EXCLUDED_DIRS: ReadonlySet<string> = new Set([
   ".section-renders",
 ])
 
+/** `host` lets the archive carry what this host can prove about its image
+ * translations; without it the receiver treats them as unproved. */
 export async function exportProject(
   label: string,
   booksDir: string,
+  host?: HostInputs,
 ): Promise<ExportResult> {
   const safeLabel = parseBookLabel(label)
   const resolvedDir = path.resolve(booksDir)
@@ -339,14 +348,14 @@ export async function exportProject(
     const { startPage, endPage } = part.range
     const pad3 = (n: number) => String(n).padStart(3, "0")
     return {
-      stream: createProjectZipStream(bookDir),
+      stream: createProjectZipStream(bookDir, host),
       filename: `${title}-part-${startPage}-${endPage}-processed.zip`,
       safeFilename: `${part.sourceLabel}-p${pad3(startPage)}-${pad3(endPage)}-processed.zip`,
     }
   }
 
   return {
-    stream: createProjectZipStream(bookDir),
+    stream: createProjectZipStream(bookDir, host),
     filename: `${title}-project.zip`,
     safeFilename: `${safeLabel}-project.zip`,
   }

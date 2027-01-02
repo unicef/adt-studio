@@ -373,7 +373,7 @@ export function createBookRoutes(
     const zipBuffer = Buffer.from(await zip.arrayBuffer())
     const book = isPartArchive(zipBuffer)
       ? importPart(zipBuffer, booksDir)
-      : await importProject(zipBuffer, booksDir)
+      : await importProject(zipBuffer, booksDir, { promptsDir, configPath })
     return c.json(book, 201)
   })
 
@@ -725,7 +725,7 @@ export function createBookRoutes(
   // Export download routes — each format delegates to its service function,
   // then streams the ZIP with RFC 5987 Content-Disposition headers.
   const exportHandlers: Record<string, (label: string, dir: string) => Promise<ExportResult>> = {
-    "export-project": exportProject,
+    "export-project": (label, dir) => exportProject(label, dir, { promptsDir, configPath }),
     "export-webpub": exportWebpub,
     "export-scorm": exportScorm,
     "export-adt": exportAdt,

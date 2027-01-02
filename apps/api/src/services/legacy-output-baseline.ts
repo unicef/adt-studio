@@ -1,5 +1,5 @@
 import { BookBusyError, withBookWriter, type Storage } from "@adt/storage"
-import { LEGACY_OUTPUT_BASELINE_NODE, TranslatedImageAsset, type OutputStatus } from "@adt/types"
+import { LEGACY_OUTPUT_BASELINE_NODE, RECEIVER_OUTPUT_BASELINE_NODE, TranslatedImageAsset, type OutputStatus } from "@adt/types"
 import { inputSignature, buildEasyReadSourceBlocks, retainedEasyRead, retainedCoreTts } from "@adt/pipeline"
 import { outputLocation, outputReviewEntries, canReviewOutputCollection } from "./output-review.js"
 
@@ -28,12 +28,15 @@ export function acceptLegacyOutputBaseline(storage: Storage, read: () => OutputS
         return rows.get(key)!
       } }
       const outputs = read()
+      // An imported image translation is current only on its sender's evidence.
+      const importedImages = snapshot.getLatestNodeData(RECEIVER_OUTPUT_BASELINE_NODE, "book") !== null
       const retained = new Map<string, Record<string, unknown> | undefined>()
       for (const output of outputs) {
         // Missing/omitted/ambiguous content cannot be certified by this
         // compatibility assumption. Preserve it and its existing warning.
         if (!output.usable || output.excluded || output.warnings.some((warning) =>
           warning.reason === "source-conflict" || warning.reason === "output-conflict")) continue
+        if (importedImages && output.identity.kind === "image-translation") continue
         const location = outputLocation(output, snapshot)
         const key = JSON.stringify([location.node, location.itemId])
         const pending = collections.get(key)

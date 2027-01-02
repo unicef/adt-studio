@@ -1,6 +1,7 @@
 import { buildOutputSources, firstCatalogEntries, conflictingCatalogHashes, translatedDisplayEntries, currentTranslationEntries } from "./output-sources.js"
 import { retainedCoreTts, retainedEasyRead } from "./retained-catalog.js"
 import { buildImageTranslationConfig } from "./image-translation.js"
+import { receiverBaselineSignature } from "./receiver-baseline.js"
 import path from "node:path"
 import { bookAssetExists, type Storage } from "@adt/storage"
 import { createPromptEngine, renderedPromptContentBasis, type PromptEngine } from "@adt/llm"
@@ -178,18 +179,22 @@ function projectOutputCatalog(options: Parameters<typeof readOutputCatalog>[0]):
   const imageInputs = admittedImage
     ? { sourceLanguage: admittedImage.sourceLanguage, model: admittedImage.modelId, prompt: admittedImage.promptBasis ?? fingerprint(admittedImage.prompts, admittedImage.name, admittedImage.modelId) }
     : { sourceLanguage, model: imageConfig.modelId, prompt: imagePrompt(config.image_translation?.prompt ?? "image_translation", imageConfig.modelId) }
+  const judgedAgainst = receiverBaselineSignature(storage)
   for (const image of inventory) for (const language of getTargetLanguages(languages, sourceLanguage)) {
     const itemId = `${image.id}_tr_${language}`
-    const previous = storage.getLatestNodeData("image-translation", itemId)?.data as TranslatedImageAsset | undefined
+    const row = storage.getLatestNodeData("image-translation", itemId)
+    const previous = row?.data as TranslatedImageAsset | undefined
     const legacy = storage.getImageMeta(itemId)
     const relativePath = previous?.relativePath ?? legacy?.relativePath
     const usable = !!relativePath && available(relativePath)
     const hash = previous?.hash ?? relativePath
-    add({ ...deriveOutputStatus({ identity: { kind: "image-translation", id: image.id, language },
-      signature: inputSignature({ sourceLanguage: imageInputs.sourceLanguage, language, model: imageInputs.model, prompt: imageInputs.prompt }),
+    const identity = { kind: "image-translation" as const, id: image.id, language }
+    const signature = inputSignature({ sourceLanguage: imageInputs.sourceLanguage, language, model: imageInputs.model, prompt: imageInputs.prompt })
+    add({ ...deriveOutputStatus({ identity,
+      signature: judgedAgainst({ identity, version: row?.version, contentHash: inputSignature(hash), signature }),
       content: hash, metadata: previous, usable,
       excluded: !imageConfig.enabled || !imageConfig.selectedImageIds.includes(image.id),
-    }), locations: image.locations, pageIds: image.pageIds, sectionIds: image.sectionIds, group: image.glossary ? "glossary" : undefined })
+    }), signature, locations: image.locations, pageIds: image.pageIds, sectionIds: image.sectionIds, group: image.glossary ? "glossary" : undefined })
   }
   const easyConfig = buildEasyReadConfig(config, sourceLanguage)
   easyConfig.promptSignature = prompt(easyConfig.promptName, easyConfig.modelId)
