@@ -20,6 +20,7 @@ import { getDefaultStore } from "jotai"
 import { disposeActivityInitializers, initializePageContent } from "@/app/lifecycle"
 import { translationsAtom } from "@/features/language/state/language.atoms"
 import { PAGE_HEAD_ATTR } from "@/features/navigation/lib/page-head"
+import { configureKeyboardViewport } from "@/shared/runtime/keyboard-viewport"
 import { currentPageNumberAtom, pagesAtom } from "@/features/navigation/state/nav.atoms"
 import { announceToScreenReader } from "@/shared/lib/aria-live"
 import { trackNavigation, trackSpaPageView } from "@/shared/lib/analytics"
@@ -175,6 +176,7 @@ function swapHead(next: Document): void {
     if (clone.tagName.toLowerCase() === "style") clone.setAttribute(PAGE_HEAD_ATTR, "")
     document.head.appendChild(clone)
   }
+  configureKeyboardViewport(document)
 }
 
 function swapBodyAttributes(next: Document): void {

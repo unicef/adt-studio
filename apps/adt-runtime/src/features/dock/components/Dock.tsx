@@ -21,6 +21,7 @@ import { AudioPlayerProvider } from "@/features/audio/hooks/AudioPlayerContext";
 import { useAutoHideDock } from "@/features/dock/hooks/useAutoHideDock";
 import { useDockShortcuts } from "@/features/dock/hooks/useDockShortcuts";
 import { useKeyboardPageNav } from "@/features/navigation/hooks/useKeyboardPageNav";
+import { shortcutVariantAtom } from "@/features/activity/state/shortcut-experiment";
 
 interface DockProps {
   children: ReactNode;
@@ -35,6 +36,7 @@ export function Dock({ children }: DockProps) {
   const menuValue = useAtomValue(dockMenuValueAtom);
   const iconSize = useAtomValue(iconSizeAtom) as IconSize;
   const reduceMotion = useAtomValue(reduceMotionAtom);
+  const shortcutVariant = useAtomValue(shortcutVariantAtom);
 
   useAutoHideDock(dockRef);
   useKeyboardPageNav();
@@ -49,12 +51,20 @@ export function Dock({ children }: DockProps) {
   useLayoutEffect(() => {
     const el = dockRef.current;
     if (!el) return;
+    const rootStyle = document.documentElement.style;
+    const previousTopPadding = rootStyle.scrollPaddingTop;
+    const previousBottomPadding = rootStyle.scrollPaddingBottom;
     const update = () => {
       const rect = el.getBoundingClientRect();
       document.documentElement.style.setProperty("--dock-width", `${rect.width}px`);
       // --dock-height + event let fixed-layout pages reserve the dock band and
       // re-fit (the fit script runs before the dock mounts; see package-web.ts).
       document.documentElement.style.setProperty("--dock-height", `${rect.height}px`);
+      if (shortcutVariant) {
+        rootStyle.setProperty("--nav-height", `${rect.height}px`);
+        rootStyle.scrollPaddingTop = isTop ? `${rect.height}px` : "0px";
+        rootStyle.scrollPaddingBottom = isTop ? "0px" : `${rect.height}px`;
+      }
       window.dispatchEvent(new Event("adt:dock-resize"));
     };
     update();
@@ -64,8 +74,13 @@ export function Dock({ children }: DockProps) {
       ro.disconnect();
       document.documentElement.style.removeProperty("--dock-width");
       document.documentElement.style.removeProperty("--dock-height");
+      if (shortcutVariant) {
+        rootStyle.removeProperty("--nav-height");
+        rootStyle.scrollPaddingTop = previousTopPadding;
+        rootStyle.scrollPaddingBottom = previousBottomPadding;
+      }
     };
-  }, []);
+  }, [shortcutVariant, isTop]);
 
   useLayoutEffect(() => {
     document.body.setAttribute("nav-position", isTop ? "top" : "bottom");

@@ -15,6 +15,8 @@ import {
 import { subscribePreviewBridge } from "@/app/preview-bridge"
 import { subscribeSoftNavHistory } from "@/features/navigation/lib/page-swap"
 import { describeInitError, showErrorToast, showMainContent } from "@/shared/lib/errors"
+import { configureKeyboardViewport } from "@/shared/runtime/keyboard-viewport"
+import { initializeShortcutExperiment } from "@/features/activity/state/shortcut-experiment"
 
 const sharedStore = getDefaultStore()
 
@@ -41,6 +43,8 @@ function ensureContainer(id: string): HTMLElement | null {
 
 function mount(): void {
   if (window.__adtRuntime?.booted) return
+  configureKeyboardViewport(document)
+  initializeShortcutExperiment()
   const interfaceContainer = ensureContainer("interface-container")
   const navContainer = ensureContainer("nav-container")
   if (!interfaceContainer || !navContainer) return
