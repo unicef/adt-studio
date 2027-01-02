@@ -21,7 +21,8 @@ vi.mock("@/hooks/use-api-key", () => ({ useApiKey: () => ({ apiKey: "test-only" 
 vi.mock("@/components/pipeline/pipeline-i18n", () => ({ getStageLabelI18n: (slug: string) => slug }))
 vi.mock("@/components/pipeline/settings-tabs", () => ({ getSettingsTabLabel: (_stage: string, tab: string) => tab }))
 vi.mock("@/components/pipeline/components/PromptViewer", () => ({ PromptViewer: ({ onModelChange, maxRetries, onMaxRetriesChange }: { onModelChange: (value: string) => void; maxRetries: string; onMaxRetriesChange: (value: string) => void }) => <><button onClick={() => { state.edits(); onModelChange("fixture:new-model") }}>Change model</button><input aria-label="Retries" value={maxRetries} onChange={event => onMaxRetriesChange(event.target.value)} /></>, savePromptDraft: vi.fn(), toPromptDraft: vi.fn() }))
-vi.mock("@/api/client", () => ({ api: { getStepStatus: vi.fn(), getSectioningModeState: vi.fn(), getTasks: vi.fn() } }))
+// The real `ApiError`: prompt-write errors extend it when SectioningSettings loads.
+vi.mock("@/api/client", async (importOriginal) => ({ ApiError: (await importOriginal<typeof import("@/api/client")>()).ApiError, api: { getStepStatus: vi.fn(), getSectioningModeState: vi.fn(), getTasks: vi.fn() } }))
 const { i18n } = await import("@lingui/core")
 i18n.load("en", {})
 i18n.activate("en")
