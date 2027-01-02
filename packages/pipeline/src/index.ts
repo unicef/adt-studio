@@ -596,6 +596,7 @@ export {
 } from "./activity-feedback.js"
 
 export { inputSignature, outputEvidence, outputIdentityKey, deriveOutputStatus, selectedOutput, summarizeOutputs, summarizeOutputScopes, needsOutputGeneration } from "./output-freshness.js"
+export { receiverBaselineSignature } from "./receiver-baseline.js"
 
 export { buildTextCatalogSnapshot, buildElementLocationIndex, findIntroducedCatalogConflict } from "./text-catalog.js"
 export type { ElementAudioLocation } from "./text-catalog.js"

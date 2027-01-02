@@ -2,12 +2,13 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { HTTPException } from "hono/http-exception"
-import { parseBookLabel, BookMetadata, PIPELINE, ProjectIdentity } from "@adt/types"
+import { parseBookLabel, BookMetadata, PIPELINE, ProjectIdentity, SENDER_OUTPUT_EVIDENCE_FILE } from "@adt/types"
 import { renderPdfCover } from "@adt/pdf"
 import { openBookDb } from "@adt/storage"
 import { getBook, type BookSummary } from "./book-service.js"
 import { PROJECT_IDENTITY_FILE } from "./project-identity.js"
 import { pickedLanguage } from "./picked-language.js"
+import { installReceiverOutputBaseline, type HostInputs } from "./output-receiver-baseline.js"
 import { ADT_IMPORT_CURRENT_FILE } from "./adt-import/source.js"
 import {
   ArchiveSafetyError,
@@ -241,6 +242,7 @@ export function previewImport(zipBuffer: Buffer, configPath?: string): ImportPre
 export async function importProject(
   zipBuffer: Buffer,
   booksDir: string,
+  host?: HostInputs,
 ): Promise<ImportResult> {
   const filePaths = listArchivePaths(zipBuffer)
 
@@ -286,7 +288,13 @@ export async function importProject(
     }
 
     asInvalidArchive(() => extractArchiveToDisk(zipBuffer, (entryPath) =>
-      entryPath === dbEntry ? null : destinationFor(entryPath)))
+      entryPath === dbEntry || entryPath === SENDER_OUTPUT_EVIDENCE_FILE ? null : destinationFor(entryPath)))
+
+    if (host) {
+      const evidence = filePaths.includes(SENDER_OUTPUT_EVIDENCE_FILE)
+        ? asInvalidArchive(() => readArchiveEntries(zipBuffer, [SENDER_OUTPUT_EVIDENCE_FILE]))[SENDER_OUTPUT_EVIDENCE_FILE] : undefined
+      installReceiverOutputBaseline(targetLabel, booksDir, host, evidence ? new TextDecoder().decode(evidence) : null)
+    }
 
     return getBook(targetLabel, booksDir)
   } catch (err) {
