@@ -81,6 +81,8 @@ const { TooltipProvider } = await import("@/components/ui/tooltip")
 const { ApiError } = await import("@/api/client")
 const { PromptWriteNotSettledError } = await import("@/components/pipeline/components/PromptViewer/promptDraftSave")
 const { PromptFamilyReadMetadata, PromptFamilyWriteSuccessMetadata } = await import("@adt/types")
+const { familyContext, familyRoot } = await import("../../../../../../api/src/services/page-sectioning-prompt-family")
+const { materializeBookPromptFamily } = await import("../../../../../../api/node_modules/@adt/storage/dist/book-prompt-family.js")
 
 const label = "revision"
 const LUNA = "openai:gpt-6-luna"
@@ -1207,5 +1209,69 @@ describe("SPEC-0011 §150 (E, bounded) the managed Sectioning family's edit stat
     expect(bar.dirty).toBe(settingsDirty)
     // The edit stays in the history.
     expect((await familyVersions()).versions.filter((version) => version.content === TEMPLATE("BOOK-EDIT"))).toHaveLength(1)
+  })
+
+  /** The Reset recovery below the toolbar, where no edit is active: its existing label, no "Using your edit.". */
+  const recoveryReset = () => screen.queryByRole("button", { name: /^Reset$/ })
+  const bookPromptFile = (relative: string, content: string) => {
+    const file = path.join(booksDir, label, "prompts", relative)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, content)
+  }
+
+  it("a legacy (never materialized) family with a book prompt file keeps Reset below the toolbar, with no edit line; Reset publishes inherit on the read's revision and keeps the book file's text in history", async () => {
+    bookPromptFile(`openai_gpt_6_luna/${MAIN}.liquid`, TEMPLATE("LEGACY-BOOK"))
+    const legacy = await familyState()
+    expect(legacy).toMatchObject({ state: "legacy", selection: null })
+    // The book file is what this model reads (D's existing Reset condition: a book prompt is shown).
+    expect(await stored(LUNA)).toMatchObject({ content: TEMPLATE("LEGACY-BOOK"), source: "book" })
+    render(tree())
+    await waitFor(async () => expect((await editor()).value.length).toBeGreaterThan(0))
+    await waitFor(() => expect.soft(recoveryReset(), "Reset reachable for a legacy book prompt").not.toBeNull())
+    expect(editLine(), "no active edit is claimed").toBeNull()
+    expect(useDefault()).toBeNull()
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Reset$/ }))
+    await waitFor(() => expect(mainWrites().at(-1)).toMatchObject({ method: "DELETE", status: 200, body: { expectedRevision: legacy.revision } }))
+    expect(mainWrites()).toHaveLength(1)
+    await editorShows(TEMPLATE(`${MAIN}:LUNA`))
+    expect(await familyState()).toMatchObject({ state: "materialized", selection: { kind: "inherit" } })
+    await waitFor(() => expect(recoveryReset()).toBeNull())
+    expect(editLine()).toBeNull()
+    expect(toasts.error).toEqual([])
+    expect((await familyVersions()).versions.some((version) => version.content === TEMPLATE("LEGACY-BOOK")), "the book file's text is kept in history").toBe(true)
+  })
+
+  it("an unresolved family keeps its conflict text and a reachable Reset below the toolbar, with no edit line; Reset resolves to inherit on the read's revision and keeps every candidate in history", async () => {
+    bookPromptFile(`${MAIN}.liquid`, TEMPLATE("CANDIDATE-GENERIC"))
+    bookPromptFile(`openai_gpt_6_other/${MAIN}.liquid`, TEMPLATE("CANDIDATE-OTHER"))
+    // D's own unresolved migration outcome, published by the family service as admission would.
+    const legacy = await familyState()
+    materializeBookPromptFamily(familyRoot(booksDir, label), MAIN, familyContext(promptsDir, LUNA, undefined), legacy.revision, ({ copies }) => ({
+      kind: "migration-unresolved",
+      snapshot: [
+        { candidate: { kind: "generic" }, copy: copies.findIndex((copy) => copy.source.location === "flat") },
+        { candidate: { kind: "model", modelId: OTHER }, copy: copies.findIndex((copy) => copy.source.location === "model-folder") },
+      ],
+    }))
+    const unresolved = await familyState()
+    expect(unresolved).toMatchObject({ state: "unresolved", selection: { kind: "unresolved" } })
+    render(tree())
+    await screen.findByText("Save, Reset or restore a version to resolve it.")
+    await waitFor(() => expect.soft(recoveryReset(), "Reset reachable for an unresolved family").not.toBeNull())
+    expect(editLine(), "no version is claimed active").toBeNull()
+    expect(useDefault()).toBeNull()
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Reset$/ }))
+    await waitFor(() => expect(mainWrites().at(-1)).toMatchObject({ method: "DELETE", status: 200, body: { expectedRevision: unresolved.revision } }))
+    expect(mainWrites()).toHaveLength(1)
+    await editorShows(TEMPLATE(`${MAIN}:LUNA`))
+    expect(await familyState()).toMatchObject({ state: "materialized", selection: { kind: "inherit" } })
+    await waitFor(() => expect(screen.queryByText("Save, Reset or restore a version to resolve it.")).toBeNull())
+    expect(recoveryReset()).toBeNull()
+    expect(editLine()).toBeNull()
+    expect(toasts.error).toEqual([])
+    const kept = (await familyVersions()).versions.map((version) => version.content)
+    expect(kept).toEqual(expect.arrayContaining([TEMPLATE("CANDIDATE-GENERIC"), TEMPLATE("CANDIDATE-OTHER")]))
   })
 })

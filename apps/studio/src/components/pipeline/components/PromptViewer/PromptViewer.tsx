@@ -115,6 +115,12 @@ export function PromptViewer({
   // the default, and an unresolved family selects nothing (its conflict block stays).
   const managedFamily = bookLabel != null ? promptData?.family : undefined
   const hasActiveBookEdit = managedFamily?.state === "materialized" && managedFamily.selection?.kind === "version"
+  // Without an active edit, Reset stays reachable (below the toolbar, its own label) where D offers it as the
+  // way back: a never-materialized family showing a book prompt file, and an unresolved family (whose
+  // conflict text names Reset). It claims no active version; inherit needs none.
+  const showManagedReset = !hasActiveBookEdit && (
+    (managedFamily?.state === "legacy" && hasBookPromptOverride) || managedFamily?.state === "unresolved"
+  )
   // SPEC-0011 D: the revision this editor loaded, and the one an unsaved draft
   // was typed on. A draft keeps its revision through later reads (another
   // client's text arriving does not make the draft writable over it).
@@ -493,12 +499,20 @@ export function PromptViewer({
           </div>
         </div>
 
-        {hasActiveBookEdit && (
+        {(hasActiveBookEdit || showManagedReset) && (
           <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5 text-xs text-muted-foreground">
-            <span><Trans>Using your edit.</Trans></span>
-            <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={resetBookPrompt}>
-              <Trans>Use default</Trans>
-            </Button>
+            {hasActiveBookEdit ? (
+              <>
+                <span><Trans>Using your edit.</Trans></span>
+                <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={resetBookPrompt}>
+                  <Trans>Use default</Trans>
+                </Button>
+              </>
+            ) : (
+              <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={resetBookPrompt}>
+                <Trans>Reset</Trans>
+              </Button>
+            )}
           </div>
         )}
         {promptData?.family?.state === "unresolved" && (
