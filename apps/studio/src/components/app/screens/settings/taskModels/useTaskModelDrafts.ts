@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useServerSyncedDraft } from "../modelChoices"
 import { useLingui } from "@lingui/react/macro"
 import {
   fitReasoningEffort,
   resolveInheritedTaskModel,
   taskModelApplies,
+  taskChoicePath,
   type InheritedModelSource,
+  type ModelChoicePath,
   type ReasoningEffort,
   type ReasoningEffortSupport,
   type TaskModelEntry,
@@ -49,6 +51,9 @@ export interface TaskModelDrafts {
   setDefaultEffort: (value: EffortDraft) => void
   isDefaultEffortDirty: boolean
   defaultModelEffortSupport: ReasoningEffortSupport | null
+  /** The task's two Settings choice paths, on the global screen only (a book's
+   * task pins are the book's own, saved with the book). */
+  choicePathsOf: (task: TaskModelEntry) => { model: ModelChoicePath; effort: ModelChoicePath } | null
   labelOf: (task: TaskModelEntry) => string
   isCustom: (id: string) => boolean
   isDirty: (id: string) => boolean
@@ -82,9 +87,20 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
   const [effortDrafts, setEffortDrafts] = useState<Record<string, EffortDraft>>({})
   const [defaultEffort, setDefaultEffort] = useState<EffortDraft>("")
 
+  // A refetch after a conflict, reset or save elsewhere takes the server's
+  // value only for a task whose draft still shows the last server value:
+  // an edit is never replaced.
+  const synced = useRef<{ models: Record<string, string>; efforts: Record<string, EffortDraft> } | null>(null)
   useEffect(() => {
-    setDrafts(savedModels(tasks))
-    setEffortDrafts(savedEfforts(tasks))
+    const previous = synced.current
+    const models = savedModels(tasks)
+    const efforts = savedEfforts(tasks)
+    synced.current = { models, efforts }
+    const keepEdits = <T,>(current: Record<string, T>, server: Record<string, T>, last: Record<string, T> | undefined) =>
+      Object.fromEntries(Object.entries(server).map(([id, value]) =>
+        [id, last && id in current && id in last && !Object.is(current[id], last[id]) ? current[id] : value]))
+    setDrafts((current) => keepEdits(current, models, previous?.models))
+    setEffortDrafts((current) => keepEdits(current, efforts, previous?.efforts))
   }, [tasks])
 
   // The default effort is a Settings model choice: a refetch after a conflict,
@@ -100,10 +116,17 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
   const taskOf = (id: string) => tasks.find((task) => task.id === id)
   const platformTaskOf = (id: string) => taskModels.inherited?.tasks.find((task) => task.id === id)
   // A global OpenAI pin doesn't apply when this book's default LLM is another
-  // provider's (the pipeline drops it the same way): show what will run.
+  // provider's (the pipeline drops it the same way): show what will run. A
+  // task model the user chose in Settings always applies, as in the pipeline.
+  const userPinned = (id: string) => {
+    const task = platformTaskOf(id)
+    const entry = task?.kind === "step" ? taskModels.inherited?.choices?.tasks?.[task.configKey]?.model : undefined
+    return !!entry && entry.state !== "absent" && entry.value !== null
+  }
+  const platformApplies = (id: string, model: string) => taskModelApplies(model, defaultModel) || userPinned(id)
   const platformModelOf = (id: string) => {
     const model = platformTaskOf(id)?.model
-    return model && taskModelApplies(model, defaultModel) ? model : null
+    return model && platformApplies(id, model) ? model : null
   }
   const inheritedDefaultEffort = taskModels.inherited?.defaultReasoningEffort ?? undefined
   const inheritedOf = (id: string): { model: string; source: InheritedModelSource } => {
@@ -135,7 +158,7 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
     const platformTask = platformTaskOf(id)
     // A pin that doesn't apply takes its effort with it, as when the pipeline drops it.
     const platformEffort =
-      platformTask?.model && !taskModelApplies(platformTask.model, defaultModel) ? null : platformTask?.reasoningEffort
+      platformTask?.model && !platformApplies(id, platformTask.model) ? null : platformTask?.reasoningEffort
     const inheritedLevel = platformEffort ?? (defaultEffort || inheritedDefaultEffort)
     const inherited = fitReasoningEffort(support, inheritedLevel) ?? support?.default
     // A saved effort stays in the config when the task's model has no effort
@@ -177,6 +200,10 @@ export function useTaskModelDrafts(defaultModelDraft: string, taskModels: TaskMo
     setDefaultEffort,
     isDefaultEffortDirty,
     defaultModelEffortSupport: providers.length > 0 ? reasoningEffortSupportFor(providers, defaultModel) : null,
+    choicePathsOf: (task) =>
+      taskModels.data?.choices && task.kind === "step"
+        ? { model: taskChoicePath(task.configKey, "model"), effort: taskChoicePath(task.configKey, "reasoning_effort") }
+        : null,
     labelOf: (task) => taskModelLabel(task, i18n),
     isCustom: (id) => normalized(id).length > 0,
     isDirty,

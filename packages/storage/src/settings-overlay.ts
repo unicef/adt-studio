@@ -15,7 +15,9 @@
  * Writers run inside `withSettingsWriter`, which serializes them across
  * processes. Each change names its field; a change of a field that changed
  * after the client's `expectedRevision` is refused with per-path evidence,
- * while changes of other fields proceed.
+ * while changes of other fields proceed. Task choices (cut G2) are paths
+ * `tasks.<configKey>.model|reasoning_effort` in the same document and revision:
+ * a v1 pointer is read as having none, and every commit writes v2.
  */
 import { randomUUID } from "node:crypto"
 import fs from "node:fs"
@@ -23,11 +25,18 @@ import path from "node:path"
 import {
   G1_FIELDS,
   ModelChoicesDocument,
+  TASK_CHOICE_IDS,
+  TASK_CHOICE_KEYS,
   type ModelChoiceChangedAt,
   type ModelChoiceField,
   type ModelChoiceFieldState,
+  type ModelChoicePath,
   type ModelChoiceValues,
   type ModelChoicesSnapshot,
+  type TaskChoiceFieldStates,
+  type TaskChoiceKey,
+  type TaskChoicesChangedAt,
+  type TaskChoicesValues,
 } from "@adt/types"
 import { withSettingsWriter } from "./settings-writer.js"
 
@@ -82,7 +91,7 @@ export class SettingsUnreadableError extends Error {
 
 export class SettingsConflictError extends Error {
   readonly code = "SETTINGS_CONFLICT"
-  constructor(readonly fields: ModelChoiceField[], readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
+  constructor(readonly fields: ModelChoicePath[], readonly expectedRevision: number, readonly choices: ModelChoicesSnapshot) {
     super("SETTINGS_CONFLICT: These settings were changed elsewhere since you loaded them. Your changes are kept; review the current values and save again.")
     this.name = "SettingsConflictError"
   }
@@ -115,7 +124,14 @@ function retainsHistory(dir: string): boolean {
   }
 }
 
-type Committed ={ revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; bytes: Buffer | null }
+type Committed = {
+  revision: number
+  fields: ModelChoiceValues
+  changedAt: ModelChoiceChangedAt
+  tasks: TaskChoicesValues
+  taskChangedAt: TaskChoicesChangedAt
+  bytes: Buffer | null
+}
 
 function readCommitted(dir: string): Committed {
   const file = path.join(dir, POINTER)
@@ -128,22 +144,40 @@ function readCommitted(dir: string): Committed {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw new SettingsUnreadableError(file, error)
     // Retained history proves a pointer was committed: its loss is not "nothing chosen".
     if (retainsHistory(dir)) throw new SettingsUnreadableError(file, new Error("the committed pointer is missing"))
-    return { revision: 0, fields: {}, changedAt: {}, bytes: null }
+    return { revision: 0, fields: {}, changedAt: {}, tasks: {}, taskChangedAt: {}, bytes: null }
   }
   try {
     const doc = ModelChoicesDocument.parse(JSON.parse(bytes.toString("utf8")))
-    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, bytes }
+    const tasks = "tasks" in doc ? { tasks: doc.tasks, taskChangedAt: doc.taskChangedAt } : { tasks: {}, taskChangedAt: {} }
+    return { revision: doc.revision, fields: doc.fields, changedAt: doc.changedAt, ...tasks, bytes }
   } catch (error) { throw new SettingsUnreadableError(file, error) }
 }
 
+type Entry = { state: ModelChoiceFieldState["state"]; value: unknown } | undefined
+const stateOf = (entry: Entry, changedAt: number | undefined): ModelChoiceFieldState =>
+  entry && entry.state !== "absent" ? { state: entry.state, value: entry.value, changedAt: changedAt ?? 0 } : { state: "absent", changedAt: changedAt ?? 0 }
+
 function snapshotOf(committed: Committed): ModelChoicesSnapshot {
   const fields = {} as Record<ModelChoiceField, ModelChoiceFieldState>
-  for (const field of G1_FIELDS) {
-    const entry = committed.fields[field]
-    const changedAt = committed.changedAt[field] ?? 0
-    fields[field] = entry ? { state: entry.state, value: entry.value, changedAt } : { state: "absent", changedAt }
+  for (const field of G1_FIELDS) fields[field] = stateOf(committed.fields[field], committed.changedAt[field])
+  const tasks: Record<string, TaskChoiceFieldStates> = {}
+  for (const id of TASK_CHOICE_IDS) {
+    tasks[id] = {
+      model: stateOf(committed.tasks[id]?.model, committed.taskChangedAt[id]?.model),
+      reasoning_effort: stateOf(committed.tasks[id]?.reasoning_effort, committed.taskChangedAt[id]?.reasoning_effort),
+    }
   }
-  return { revision: committed.revision, fields }
+  return { revision: committed.revision, fields, tasks }
+}
+
+/** A path's place in the document: a G1 field, or a task's model or effort. */
+function parsePath(path: ModelChoicePath): { field: ModelChoiceField } | { task: string; key: TaskChoiceKey } {
+  if ((G1_FIELDS as readonly string[]).includes(path)) return { field: path as ModelChoiceField }
+  const match = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(path)
+  if (!match || !TASK_CHOICE_IDS.includes(match[1]) || !(TASK_CHOICE_KEYS as readonly string[]).includes(match[2])) {
+    throw new Error(`Unknown model choice path: ${path}`)
+  }
+  return { task: match[1], key: match[2] as TaskChoiceKey }
 }
 
 /** The committed choices for one books root; takes no admission. */
@@ -158,9 +192,10 @@ export function modelChoiceOverrides(booksRoot: string): Partial<Record<ModelCho
   return Object.fromEntries(G1_FIELDS.flatMap(field => fields[field] ? [[field, fields[field]!.value]] : []))
 }
 
+/** `field` is a G1 field or a task path (`tasks.<configKey>.model|reasoning_effort`). */
 export type ModelChoiceChange =
-  | { field: ModelChoiceField; action: "set"; value: unknown }
-  | { field: ModelChoiceField; action: "reset" }
+  | { field: ModelChoicePath; action: "set"; value: unknown }
+  | { field: ModelChoicePath; action: "reset" }
 
 function syncDirectory(dir: string): void {
   if (process.platform === "win32") return
@@ -203,30 +238,42 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   return withSettingsWriter(dir, () => {
     const committed = readCommitted(dir)
-    const stale = [...new Set(changes.map(change => change.field))]
-      .filter(field => expectedRevision > committed.revision || (committed.changedAt[field] ?? 0) > expectedRevision)
+    const located = new Map(changes.map(change => [change.field, parsePath(change.field)]))
+    const changedAtOf = (path: ModelChoicePath): number => {
+      const at = located.get(path)!
+      return ("field" in at ? committed.changedAt[at.field] : committed.taskChangedAt[at.task]?.[at.key]) ?? 0
+    }
+    const stale = [...located.keys()]
+      .filter(path => expectedRevision > committed.revision || changedAtOf(path) > expectedRevision)
     if (stale.length) throw new SettingsConflictError(stale, expectedRevision, snapshotOf(committed))
 
     const fields: Record<string, unknown> = { ...committed.fields }
     const changedAt: Record<string, number> = { ...committed.changedAt }
+    const tasks: Record<string, Record<string, unknown>> = Object.fromEntries(Object.entries(committed.tasks).map(([id, entry]) => [id, { ...entry }]))
+    const taskChangedAt: Record<string, Record<string, number>> = Object.fromEntries(Object.entries(committed.taskChangedAt).map(([id, entry]) => [id, { ...entry }]))
     const next = committed.revision + 1
     let changed = false
     for (const change of changes) {
-      const current = committed.fields[change.field]
+      const at = located.get(change.field)!
+      const values = "field" in at ? fields : (tasks[at.task] ??= {})
+      const revisions = "field" in at ? changedAt : (taskChangedAt[at.task] ??= {})
+      const key = "field" in at ? at.field : at.key
+      const current = values[key] as { state: string; value: unknown } | undefined
       if (change.action === "reset") {
         if (!current) continue
-        delete fields[change.field]
+        delete values[key]
       } else {
         if (current?.state === "user" && JSON.stringify(current.value) === JSON.stringify(change.value)) continue
-        fields[change.field] = { state: "user", value: change.value }
+        values[key] = { state: "user", value: change.value }
       }
-      changedAt[change.field] = next
+      revisions[key] = next
       changed = true
     }
     if (!changed) return snapshotOf(committed)
+    for (const id of Object.keys(tasks)) if (!Object.keys(tasks[id]).length) delete tasks[id]
 
     // Validation failure here is a caller bug; it happens before any write.
-    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v1", revision: next, fields, changedAt })
+    const doc = ModelChoicesDocument.parse({ format: "adt-settings-model-choices-v2", revision: next, fields, changedAt, tasks, taskChangedAt })
     const bytes = Buffer.from(`${JSON.stringify(doc, null, 2)}\n`)
     const pointer = path.join(dir, POINTER)
     const prepared = path.join(dir, `${POINTER}.tmp-${randomUUID()}`)
@@ -245,6 +292,6 @@ export function commitModelChoices(booksRoot: string, expectedRevision: number, 
       throw new SettingsNotSavedError(error)
     }
     try { syncDirectory(dir) } catch (error) { throw new SettingsOutcomeUnknownError(error) }
-    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, bytes })
+    return snapshotOf({ revision: next, fields: doc.fields, changedAt: doc.changedAt, tasks: tasks as TaskChoicesValues, taskChangedAt: taskChangedAt as TaskChoicesChangedAt, bytes })
   })
 }

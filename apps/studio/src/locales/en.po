@@ -16027,6 +16027,12 @@ msgstr "Use the exported pages"
 msgid "Use the shipped default for {label}"
 msgstr "Use the shipped default for {label}"
 
+msgid "Use the shipped model for {label}"
+msgstr "Use the shipped model for {label}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Use the shipped reasoning effort for {label}"
+
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 

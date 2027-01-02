@@ -16027,6 +16027,12 @@ msgstr "Usar as páginas exportadas"
 msgid "Use the shipped default for {label}"
 msgstr "Usar o padrão de fábrica para {label}"
 
+msgid "Use the shipped model for {label}"
+msgstr "Usar o modelo padrão de fábrica para {label}"
+
+msgid "Use the shipped reasoning effort for {label}"
+msgstr "Usar o esforço de raciocínio padrão de fábrica para {label}"
+
 msgid "Use the sidebar on the left to open any stage of the pipeline. Each stage has its own page where you can review its content, configure its settings, and start a run. The cards below mirror that navigation — click a card to jump straight to that stage's page."
 msgstr "Use a barra lateral à esquerda para abrir qualquer etapa do pipeline. Cada etapa tem sua própria página, onde você pode revisar o conteúdo, ajustar as configurações e iniciar uma execução. Os cartões abaixo espelham essa navegação — clique em um cartão para ir direto para a página dessa etapa."
 

@@ -74,15 +74,18 @@ describe("persisted global Sectioning compatibility", () => {
     expect(listed.status).toBe(200)
     expect((await listed.json()).defaultModel).toBe("anthropic:claude-opus-4-6")
 
-    expect((await put("/config/task-models", { id: "metadata", model: "anthropic:claude-sonnet-4-5" })).status).toBe(200)
-    const effort = await put("/config/default-reasoning-effort", { reasoningEffort: "low", expectedRevision: 0 })
+    // A task model is a Settings choice (SPEC-0011 S, G2), sent with the loaded revision.
+    const task = await put("/config/task-models", { id: "metadata", model: "anthropic:claude-sonnet-4-5", expectedRevision: 0 })
+    expect(task.status).toBe(200)
+    expect(await task.json()).toMatchObject({ choices: { revision: 1, tasks: { metadata: { model: { state: "user", value: "anthropic:claude-sonnet-4-5" } } } } })
+    const effort = await put("/config/default-reasoning-effort", { reasoningEffort: "low", expectedRevision: 1 })
     expect(effort.status).toBe(200)
     expect((await effort.json()).defaultReasoningEffort).toBe("low")
-    const saved = fs.readFileSync(configPath, "utf8")
-    expect(saved).toContain("mode: section # legacy alias")
-    expect(saved).toContain('model: "anthropic:claude-sonnet-4-5"')
-    // The default effort is a Settings choice, not a shipped-file edit.
-    expect(saved).not.toContain("default_reasoning_effort")
+    // Both choices read back despite the legacy alias; the shipped file, alias included, is never written.
+    const reread = await (await app.request("/config/task-models")).json() as { defaultReasoningEffort: string | null; tasks: Array<{ id: string; model: string | null }> }
+    expect(reread.tasks.find((entry) => entry.id === "metadata")?.model).toBe("anthropic:claude-sonnet-4-5")
+    expect(reread.defaultReasoningEffort).toBe("low")
+    expect(fs.readFileSync(configPath, "utf8")).toBe(original)
   })
 
   it("does not normalize unknown persisted values or write through invalid config", async () => {

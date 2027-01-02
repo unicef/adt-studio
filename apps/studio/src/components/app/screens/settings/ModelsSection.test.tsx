@@ -62,6 +62,11 @@ const choices = () => ({
   fields: Object.fromEntries(G1.map((field) => [field, apiState.chosen.includes(field)
     ? { state: "user", value: null, changedAt: apiState.revision }
     : { state: "absent", changedAt: 0 }])),
+  tasks: Object.fromEntries(["metadata", "page_sectioning", "glossary", "book_outline"].map((id) => [id, Object.fromEntries(
+    ["model", "reasoning_effort"].map((key) => [key, apiState.taskChosen.includes(`tasks.${id}.${key}`)
+      ? { state: "user", value: null, changedAt: apiState.revision }
+      : { state: "absent", changedAt: 0 }]),
+  )])),
 })
 class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly code: string | null) { super(message) }
@@ -84,11 +89,19 @@ const taskModelsResponse = () => ({
     { id: "metadata", kind: "step", configKey: "metadata", step: "metadata", prompts: ["metadata_extraction"], model: null, reasoningEffort: apiState.metadataEffort, inheritsFrom: [] },
     { id: "page_sectioning", kind: "step", configKey: "page_sectioning", step: "page-sectioning", prompts: ["page_sectioning"], model: null, reasoningEffort: null, inheritsFrom: [] },
     { id: "glossary", kind: "step", configKey: "glossary", step: "glossary", prompts: ["glossary"], model: null, reasoningEffort: null, inheritsFrom: ["page_sectioning"] },
-    { id: "book_outline", kind: "step", configKey: "book_outline", step: "book-outline", prompts: ["book_outline"], model: null, reasoningEffort: null, inheritsFrom: [] },
+    { id: "book_outline", kind: "step", configKey: "book_outline", step: "book-outline", prompts: ["book_outline"], model: apiState.outlineModel, reasoningEffort: null, inheritsFrom: [] },
     { id: "render_strategies.llm", kind: "render-strategy", configKey: "llm", prompts: ["web_generation_html"], model: "openai:gpt-5.4", reasoningEffort: apiState.renderingEffort, inheritsFrom: [] },
   ],
 })
-const updateTaskModel = vi.fn(async (_id: string, _change: Record<string, unknown>) => taskModelsResponse())
+const updateTaskModel = vi.fn(async (_id: string, _change: Record<string, unknown>, _expectedRevision: number) => {
+  if (apiState.taskConflict) {
+    // Another window committed another task's choice first.
+    apiState.revision = 4
+    apiState.outlineModel = "openai:gpt-5.4"
+    throw new ApiError("SETTINGS_CONFLICT", 409, "SETTINGS_CONFLICT")
+  }
+  return taskModelsResponse()
+})
 const apiState: {
   defaultModel: string
   promptModels: string[]
@@ -97,8 +110,11 @@ const apiState: {
   metadataEffort: string | null
   revision: number
   chosen: string[]
+  taskChosen: string[]
   conflict: boolean
-} = { defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null, revision: 3, chosen: [], conflict: false }
+  taskConflict: boolean
+  outlineModel: string | null
+} = { outlineModel: null, defaultModel: SAVED_LLM, promptModels: [SAVED_LLM], prompts: [], renderingEffort: null, metadataEffort: null, revision: 3, chosen: [], taskChosen: [], conflict: false, taskConflict: false }
 
 vi.mock("@lingui/core/macro", () => ({
   msg: (strings: TemplateStringsArray, ...values: unknown[]) => ({
@@ -184,7 +200,10 @@ beforeEach(() => {
   resetModelChoices.mockClear()
   apiState.revision = 3
   apiState.chosen = []
+  apiState.taskChosen = []
   apiState.conflict = false
+  apiState.taskConflict = false
+  apiState.outlineModel = null
   apiState.defaultModel = SAVED_LLM
   apiState.promptModels = [SAVED_LLM]
   apiState.prompts = []
@@ -285,6 +304,48 @@ describe("ModelsSection — provider-aware model defaults", () => {
   })
 })
 
+describe("ModelsSection — task choices (SPEC-0011 S, G2)", () => {
+  it("keeps a task draft when its save conflicts, and saves it again with the new revision", async () => {
+    apiState.taskConflict = true
+    await renderLoaded()
+    fireEvent.change(byId("task-model-metadata"), { target: { value: "anthropic:claude-opus-4" } })
+    await waitFor(() => expect(saveButton().hasAttribute("disabled")).toBe(false))
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(updateTaskModel).toHaveBeenCalledWith("metadata", { model: "anthropic:claude-opus-4" }, 3))
+    const { toast } = await import("@/components/ui/sonner")
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "These settings were changed in another window or app. Your changes are kept; review the current values and save again.",
+    ))
+    // The refetch after the conflict shows the other window's change on a clean
+    // task and does not replace the edit.
+    await waitFor(() => expect(byId("task-model-book_outline").value).toBe("openai:gpt-5.4"))
+    expect(byId("task-model-metadata").value).toBe("anthropic:claude-opus-4")
+    apiState.taskConflict = false
+    await waitFor(() => expect(saveButton().hasAttribute("disabled")).toBe(false))
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(updateTaskModel).toHaveBeenLastCalledWith("metadata", { model: "anthropic:claude-opus-4" }, 4))
+  })
+
+  it("offers separate model and effort Resets only for the task paths holding the user's choice", async () => {
+    await renderLoaded()
+    expect(screen.queryByRole("button", { name: /^Use the shipped (model|reasoning effort) for/ })).toBeNull()
+    cleanup()
+
+    apiState.taskChosen = ["tasks.page_sectioning.model", "tasks.book_outline.reasoning_effort"]
+    await renderLoaded()
+    const modelResets = await screen.findAllByRole("button", { name: /^Use the shipped model for/ })
+    const effortResets = screen.getAllByRole("button", { name: /^Use the shipped reasoning effort for/ })
+    expect(modelResets).toHaveLength(1)
+    expect(effortResets).toHaveLength(1)
+    fireEvent.click(modelResets[0])
+    // Only that path is reset, with the loaded revision; the other task's effort stays.
+    await waitFor(() => expect(resetModelChoices).toHaveBeenCalledWith(["tasks.page_sectioning.model"], 3))
+    fireEvent.click(effortResets[0])
+    await waitFor(() => expect(resetModelChoices).toHaveBeenLastCalledWith(["tasks.book_outline.reasoning_effort"], 3))
+  })
+})
+
 describe("ModelsSection — model per task", () => {
   it("saves a task override and clears another back to the default", async () => {
     await renderLoaded()
@@ -297,8 +358,9 @@ describe("ModelsSection — model per task", () => {
     fireEvent.click(saveButton())
 
     await waitFor(() => expect(updateTaskModel).toHaveBeenCalledTimes(2))
-    expect(updateTaskModel).toHaveBeenNthCalledWith(1, "metadata", { model: "anthropic:claude-opus-4" })
-    expect(updateTaskModel).toHaveBeenNthCalledWith(2, "render_strategies.llm", { model: null })
+    // Each task Save carries the revision the screen loaded (SPEC-0011 S, G2).
+    expect(updateTaskModel).toHaveBeenNthCalledWith(1, "metadata", { model: "anthropic:claude-opus-4" }, 3)
+    expect(updateTaskModel).toHaveBeenNthCalledWith(2, "render_strategies.llm", { model: null }, 3)
   })
 })
 

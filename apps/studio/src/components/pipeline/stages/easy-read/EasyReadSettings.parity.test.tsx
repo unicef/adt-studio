@@ -61,7 +61,7 @@ const { createBookRoutes } = await import("../../../../../../api/src/routes/book
 const { createDebugRoutes } = await import("../../../../../../api/src/routes/debug")
 const { createPresetRoutes } = await import("../../../../../../api/src/routes/presets")
 const { errorHandler } = await import("../../../../../../api/src/middleware/error-handler")
-const { createBookStorage } = await import("../../../../../../api/node_modules/@adt/storage/dist/index.js")
+const { createBookStorage, readModelChoices } = await import("../../../../../../api/node_modules/@adt/storage/dist/index.js")
 const { act, cleanup, fireEvent, render, screen, waitFor } = await import("@testing-library/react")
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query")
 const { i18n } = await import("@lingui/core")
@@ -370,12 +370,15 @@ describe("C2 Easy Read editor ↔ execution parity (mounted, real API)", () => {
     expect(modelInput().placeholder).toBe("ollama:t1")
 
     // Leave the book, change the global Translation model through the real writer, come back.
+    const shipped = fs.readFileSync(configPath, "utf8")
     view.rerender(tree(false))
     await waitFor(() => expect(taskModels).not.toBeNull())
     act(() => taskModels!.save({ changes: [{ id: "translation", model: "ollama:t2" }] }))
     await waitFor(() => expect(sent.some((call) => call.method === "PUT" && call.path === "/api/config/task-models")).toBe(true))
     await waitFor(() => expect(taskModels!.isSaving).toBe(false))
-    expect(fs.readFileSync(configPath, "utf8")).toContain("ollama:t2")
+    // The choice is kept in the Settings overlay (SPEC-0011 S, G2); the shipped file is never written.
+    expect(fs.readFileSync(configPath, "utf8")).toBe(shipped)
+    expect(readModelChoices(booksDir).tasks?.translation.model).toMatchObject({ state: "user", value: "ollama:t2" })
     expect((await executed()).input.model).toMatchObject({ effective: "ollama:t2", promptModelId: "ollama:t2" })
     view.rerender(tree(true))
 

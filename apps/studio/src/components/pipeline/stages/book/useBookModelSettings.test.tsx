@@ -13,7 +13,8 @@ import { describe, expect, it, vi } from "vitest"
 const task = { kind: "step" as const, prompts: [], reasoningEffort: null, inheritsFrom: [] as string[] }
 const sectioning = { ...task, id: "page_sectioning", configKey: "page_sectioning" }
 const asWritten = [{ ...sectioning, model: "openai:gpt-6.1-sol", reasoningEffort: "medium" as const }]
-const platform = {
+const absent = { state: "absent" as const, changedAt: 0 }
+const platform: Record<string, unknown> = {
   defaultModel: "anthropic:claude-sonnet-4-5",
   defaultReasoningEffort: null,
   // What the global default lets run: the Sol pin is dropped under Claude.
@@ -21,6 +22,12 @@ const platform = {
   configuredTasks: asWritten,
 }
 let bookConfig: Record<string, unknown> = {}
+/** The global choices snapshot: a Sol pin the user chose in Settings (SPEC-0011 S, G2). */
+const chosenSol = {
+  revision: 2,
+  fields: {},
+  tasks: { page_sectioning: { model: { state: "user" as const, value: "openai:gpt-6.1-sol", changedAt: 2 }, reasoning_effort: absent } },
+}
 
 vi.mock("@lingui/core/macro", () => ({
   msg: (strings: TemplateStringsArray) => ({ id: strings[0] }),
@@ -76,5 +83,18 @@ describe("useBookModelSettings — inherited models", () => {
     const { result } = renderSettings({})
     await waitFor(() => expect(result.current.tasks.tasks.length).toBeGreaterThan(0))
     expect(result.current.tasks.inheritedOf("page_sectioning").model).toBe("anthropic:claude-sonnet-4-5")
+  })
+
+  it("keeps a Sol pin the user chose in Settings under the Claude default, as the pipeline runs it", async () => {
+    platform.choices = chosenSol
+    try {
+      const { result } = renderSettings({})
+      await waitFor(() => expect(result.current.tasks.tasks.length).toBeGreaterThan(0))
+      expect(result.current.tasks.inheritedOf("page_sectioning")).toEqual({ model: "openai:gpt-6.1-sol", source: { kind: "platform" } })
+      // A book's screen offers no Settings Reset: its task pins are the book's own.
+      expect(result.current.tasks.choicePathsOf(result.current.tasks.tasks[0])).toBeNull()
+    } finally {
+      delete platform.choices
+    }
   })
 })

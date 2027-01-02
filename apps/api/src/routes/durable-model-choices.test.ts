@@ -168,7 +168,7 @@ describe("durable global model defaults (SPEC-0011 S, G1)", () => {
     const history = fs.readdirSync(path.join(settingsDir, "history"))
     const valid = history.filter((name) => {
       const doc = JSON.parse(fs.readFileSync(path.join(settingsDir, "history", name), "utf8")) as { format?: unknown; revision?: unknown }
-      return doc.format === "adt-settings-model-choices-v1" && doc.revision === Number.parseInt(name, 10)
+      return (doc.format === "adt-settings-model-choices-v1" || doc.format === "adt-settings-model-choices-v2") && doc.revision === Number.parseInt(name, 10)
     })
     expect(valid).toEqual(["1.json"])
     fs.copyFileSync(path.join(settingsDir, "history", valid[0]), path.join(settingsDir, "models.json"))

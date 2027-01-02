@@ -1,7 +1,7 @@
 import { useRef } from "react"
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { useLingui } from "@lingui/react/macro"
-import type { ModelChoiceField, ModelChoicesSnapshot } from "@adt/types"
+import type { ModelChoicePath, ModelChoicesSnapshot } from "@adt/types"
 import { api, apiErrorCode } from "@/api/client"
 import { toast } from "@/components/ui/sonner"
 
@@ -25,9 +25,15 @@ export function refreshModelChoiceReads(queryClient: QueryClient) {
   ])
 }
 
-/** Whether a field holds the user's choice rather than the shipped default. */
-export function isChosen(choices: ModelChoicesSnapshot | undefined, field: ModelChoiceField): boolean {
-  return !!choices && choices.fields[field].state !== "absent"
+/** Whether a field or task path (`tasks.<id>.model|reasoning_effort`) holds
+ * the user's choice rather than the shipped default. */
+export function isChosen(choices: ModelChoicesSnapshot | undefined, field: ModelChoicePath): boolean {
+  if (!choices) return false
+  const task = /^tasks\.([^.]+)\.(model|reasoning_effort)$/.exec(field)
+  const entry = task
+    ? choices.tasks?.[task[1]]?.[task[2] as "model" | "reasoning_effort"]
+    : choices.fields[field as keyof ModelChoicesSnapshot["fields"]]
+  return !!entry && entry.state !== "absent"
 }
 
 /** The message for a failed save or reset. Every one of them keeps the draft. */
@@ -70,7 +76,7 @@ export function useServerSyncedDraft<T>(draft: T, setDraft: (value: T) => void) 
 export interface ModelChoicesState {
   choices: ModelChoicesSnapshot | undefined
   isResetting: boolean
-  reset: (fields: ModelChoiceField[]) => void
+  reset: (fields: ModelChoicePath[]) => void
 }
 
 /** The committed choices and the Reset action: the shipped defaults apply again. */
@@ -80,7 +86,7 @@ export function useModelChoices(): ModelChoicesState {
   const errorMessage = useModelChoiceErrorMessage()
   const query = useQuery({ queryKey: ["model-choices"], queryFn: api.getModelChoices })
   const mutation = useMutation({
-    mutationFn: (fields: ModelChoiceField[]) => api.resetModelChoices(fields, query.data?.revision ?? 0),
+    mutationFn: (fields: ModelChoicePath[]) => api.resetModelChoices(fields, query.data?.revision ?? 0),
     onSuccess: async (choices) => {
       queryClient.setQueryData(["model-choices"], choices)
       await refreshModelChoiceReads(queryClient)

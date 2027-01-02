@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto"
 import { once } from "node:events"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { GlobalPromptWriterOwner, SettingsWriterOwner, SettingsWriterReservation } from "@adt/types"
+import { GlobalPromptWriterOwner, ModelChoicesDocumentV1, ModelChoicesDocumentV2, SettingsWriterOwner, SettingsWriterReservation } from "@adt/types"
 import { withBookWriter } from "../book-writer.js"
 import { GlobalPromptBusyError, withGlobalPromptWriter } from "../global-prompt-writer.js"
 import {
@@ -193,7 +193,7 @@ describe("history and committed authority", () => {
     const valid = (name: string) => {
       try {
         const doc = JSON.parse(retained[name]) as { format?: unknown; revision?: unknown }
-        return doc.format === "adt-settings-model-choices-v1" && doc.revision === Number.parseInt(name, 10)
+        return (doc.format === "adt-settings-model-choices-v1" || doc.format === "adt-settings-model-choices-v2") && doc.revision === Number.parseInt(name, 10)
       } catch { return false }
     }
     expect(valid("9.json")).toBe(false)
@@ -281,6 +281,65 @@ describe("history and committed authority", () => {
     expect(fs.readFileSync(path.join(historyDir(books), "1.json"))).toEqual(lower["1.json"])
     expect(fs.readFileSync(path.join(historyDir(books), "2.json"))).toEqual(lower["2.json"])
     expect(fs.readdirSync(historyDir(books)).sort()).toEqual(["1.json", "2.json", "3.json", "4.json"])
+  })
+})
+
+describe("task choices (cut G2)", () => {
+  const model = (task: string) => `tasks.${task}.model`
+  const effort = (task: string) => `tasks.${task}.reasoning_effort`
+
+  it("reads a v1 pointer as having no task choices, then writes v2 and keeps the v1 bytes in history", () => {
+    fs.mkdirSync(dir, { recursive: true })
+    const v1 = Buffer.from(`${JSON.stringify({ format: "adt-settings-model-choices-v1", revision: 1, fields: { default_model: { state: "user", value: "openai:gpt-5.4" } }, changedAt: { default_model: 1 } }, null, 2)}\n`)
+    fs.writeFileSync(pointer(), v1)
+    const before = readModelChoices(books)
+    expect(before.revision).toBe(1)
+    expect(before.tasks?.page_sectioning).toEqual({ model: { state: "absent", changedAt: 0 }, reasoning_effort: { state: "absent", changedAt: 0 } })
+
+    const saved = commitModelChoices(books, 1, [set(model("page_sectioning"), "openai:gpt-6.1-sol")])
+    expect(saved.revision).toBe(2)
+    expect(saved.tasks?.page_sectioning.model).toEqual({ state: "user", value: "openai:gpt-6.1-sol", changedAt: 2 })
+    expect(saved.fields.default_model).toMatchObject({ state: "user", value: "openai:gpt-5.4", changedAt: 1 })
+    const written = JSON.parse(fs.readFileSync(pointer(), "utf8"))
+    expect(written.format).toBe("adt-settings-model-choices-v2")
+    expect(fs.readFileSync(path.join(dir, "history", "1.json"))).toEqual(v1)
+    expect(modelChoiceOverrides(books)).toEqual({ default_model: "openai:gpt-5.4" })
+    // A build that reads only v1 refuses the v2 document (unreadable), never drops its choices.
+    expect(ModelChoicesDocumentV1.safeParse(written).success).toBe(false)
+    expect(ModelChoicesDocumentV2.safeParse(written).success).toBe(true)
+  })
+
+  it("checks each task path on its own: a stale write of one path conflicts, other paths and G1 fields commit", () => {
+    const loaded = commitModelChoices(books, 0, [set(model("page_sectioning"), "openai:gpt-6-luna")]).revision
+    commitModelChoices(books, loaded, [set(model("page_sectioning"), "openai:gpt-6.1-sol")])
+    const before = fs.readFileSync(pointer())
+    const conflict = caught(() => commitModelChoices(books, loaded, [set(model("page_sectioning"), "openai:gpt-5.4"), set(effort("book_outline"), "high")]))
+    expect(conflict).toBeInstanceOf(SettingsConflictError)
+    expect((conflict as SettingsConflictError).fields).toEqual([model("page_sectioning")])
+    expect((conflict as SettingsConflictError).choices.tasks?.page_sectioning.model).toMatchObject({ value: "openai:gpt-6.1-sol", changedAt: 2 })
+    expect(fs.readFileSync(pointer())).toEqual(before)
+    // The same stale revision may change the task's other path, another task and a G1 field.
+    const other = commitModelChoices(books, loaded, [set(effort("page_sectioning"), null), set(effort("book_outline"), "high"), set("default_model", "openai:gpt-5.4")])
+    expect(other.revision).toBe(3)
+    expect(other.tasks?.page_sectioning).toEqual({ model: { state: "user", value: "openai:gpt-6.1-sol", changedAt: 2 }, reasoning_effort: { state: "user", value: null, changedAt: 3 } })
+  })
+
+  it("keeps null as a choice, and a Reset of one path is a change: a stale write of it conflicts (ABA)", () => {
+    commitModelChoices(books, 0, [set(model("translation"), null), set(effort("translation"), "low")])
+    expect(readModelChoices(books).tasks?.translation.model).toEqual({ state: "user", value: null, changedAt: 1 })
+    const loaded = readModelChoices(books).revision
+    const afterReset = commitModelChoices(books, loaded, [reset(model("translation"))])
+    expect(afterReset.tasks?.translation).toEqual({ model: { state: "absent", changedAt: 2 }, reasoning_effort: { state: "user", value: "low", changedAt: 1 } })
+    expect(caught(() => commitModelChoices(books, loaded, [set(model("translation"), null)]))).toBeInstanceOf(SettingsConflictError)
+    // A Reset of a path without a choice changes nothing.
+    expect(commitModelChoices(books, 2, [reset(model("translation"))]).revision).toBe(2)
+    expect(fs.readdirSync(path.join(dir, "history")).sort()).toEqual(["1.json"])
+  })
+
+  it("refuses a path outside the built-in step tasks before writing", () => {
+    expect(() => commitModelChoices(books, 0, [set("tasks.render_strategies.model", "openai:gpt-5.4")])).toThrow(/Unknown model choice path/)
+    expect(() => commitModelChoices(books, 0, [set("tasks.page_sectioning.prompt", "x")])).toThrow(/Unknown model choice path/)
+    expect(listing()).not.toContain("models.json")
   })
 })
 
