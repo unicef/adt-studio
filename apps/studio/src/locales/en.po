@@ -719,6 +719,10 @@ msgstr "{label}. {line}."
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
 
+#. placeholder {0}: providerName(provider)
+msgid "{language} ({0})"
+msgstr "{language} ({0})"
+
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 
@@ -11439,6 +11443,12 @@ msgstr "Remove"
 msgid "Remove {0}"
 msgstr "Remove {0}"
 
+msgid "Remove {key}"
+msgstr "Remove {key}"
+
+msgid "Remove {lang}"
+msgstr "Remove {lang}"
+
 msgid "Remove all"
 msgstr "Remove all"
 
@@ -11515,6 +11525,9 @@ msgstr "removed"
 
 msgid "Removed"
 msgstr "Removed"
+
+msgid "Removed shipped entries"
+msgstr "Removed shipped entries"
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
@@ -11723,6 +11736,10 @@ msgstr "Restart tour"
 
 msgid "Restore"
 msgstr "Restore"
+
+#. placeholder {0}: item.name
+msgid "Restore {0}"
+msgstr "Restore {0}"
 
 msgid "Restore element"
 msgstr "Restore element"
@@ -12967,6 +12984,9 @@ msgstr "Shipped default restored."
 
 msgid "Shipped default."
 msgstr "Shipped default."
+
+msgid "Shipped value restored."
+msgstr "Shipped value restored."
 
 msgid "Short answer"
 msgstr "Short answer"
@@ -14664,6 +14684,9 @@ msgstr "The small program that shows your books."
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 
+msgid "The speech settings couldn't be saved."
+msgstr "The speech settings couldn't be saved."
+
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 
@@ -15690,6 +15713,9 @@ msgstr "Unable to reset global prompt."
 msgid "Unable to restore the shipped default."
 msgstr "Unable to restore the shipped default."
 
+msgid "Unable to restore the shipped value."
+msgstr "Unable to restore the shipped value."
+
 msgid "Unable to save global prompt."
 msgstr "Unable to save global prompt."
 
@@ -16024,11 +16050,21 @@ msgstr "Use the entire latest saved activity instead of this draft."
 msgid "Use the exported pages"
 msgstr "Use the exported pages"
 
+#. placeholder {0}: providerName(key)
+msgid "Use the shipped {0} voice for {lang}"
+msgstr "Use the shipped {0} voice for {lang}"
+
 msgid "Use the shipped default for {label}"
 msgstr "Use the shipped default for {label}"
 
+msgid "Use the shipped guidance for {key}"
+msgstr "Use the shipped guidance for {key}"
+
 msgid "Use the shipped model for {label}"
 msgstr "Use the shipped model for {label}"
+
+msgid "Use the shipped prompt for {key}"
+msgstr "Use the shipped prompt for {key}"
 
 msgid "Use the shipped reasoning effort for {label}"
 msgstr "Use the shipped reasoning effort for {label}"

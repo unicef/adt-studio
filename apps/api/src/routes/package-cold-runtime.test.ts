@@ -310,7 +310,7 @@ fs.writeFileSync(path.join(out, "activities.bundle.local.js"), "window.__ADT_COL
     const storage = createBookStorage(label, booksDir)
     try {
       await packageAdtWeb(storage, {
-        label, bookDir, language: "en", outputLanguages: ["en"], title: label, webAssetsDir,
+        label, bookDir, booksRoot: path.dirname(bookDir), language: "en", outputLanguages: ["en"], title: label, webAssetsDir,
         config: loadBookConfig(label, booksDir),
       })
     } finally { storage.close() }

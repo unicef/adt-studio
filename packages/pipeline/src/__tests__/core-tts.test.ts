@@ -42,7 +42,7 @@ describe("resolveCoreTtsProfile", () => {
 
   it("retains the Tanzanian Kiswahili normalization and pronunciation cases", () => {
     const configDir = fileURLToPath(new URL("../../../../config/", import.meta.url))
-    const guidance = loadCoreTtsProfiles(configDir)["sw-tz"]
+    const guidance = loadCoreTtsProfiles(configDir, configDir /* no Settings choices there */)["sw-tz"]
 
     expect(guidance).toContain('whole-word occurrence of "nne"')
     expect(guidance).toContain('output "n-ne"')

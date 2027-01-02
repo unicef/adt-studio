@@ -45,7 +45,7 @@ it.each(["partial-easy-read", "missing-caption", "complete"])("Language and Spee
   const state = () => {
     const current = storage()
     try {
-      const outputs = readOutputCatalog({ storage: current, config: loadBookConfig(label, booksDir, configPath), bookDir: current.bookDir!, promptsDir, configDir })
+      const outputs = readOutputCatalog({ storage: current, config: loadBookConfig(label, booksDir, configPath), bookDir: current.bookDir!, promptsDir, configDir, booksRoot: booksDir })
       for (const output of outputs.filter((entry) => entry.identity.kind === "preparation" && entry.usable)) {
         expect(output.warnings.some((warning) => warning.reason.startsWith("preparation-"))).toBe(false)
       }

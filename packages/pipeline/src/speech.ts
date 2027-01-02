@@ -1,5 +1,6 @@
 import { inputSignature } from "./output-freshness.js"
-import { storeImmutableAsset } from "@adt/storage"
+import { speechChoiceOverrides, storeImmutableAsset } from "@adt/storage"
+import { layTextChoices, layVoiceChoices } from "./speech-choices.js"
 import fs from "node:fs"
 import path from "node:path"
 import crypto from "node:crypto"
@@ -219,7 +220,15 @@ export function isSpeakableText(text: string): boolean {
 
 export type VoiceMaps = Record<string, Record<string, VoiceMapEntry>>
 
-export function loadVoicesConfig(configDir: string): VoiceMaps {
+/** The global voice map as the runtime resolves it: the shipped
+ * `voices.yaml` with the user's committed choices for `booksRoot` laid over
+ * it (SPEC-0011 S). Every reader passes its own books root. */
+export function loadVoicesConfig(configDir: string, booksRoot: string): VoiceMaps {
+  return layVoiceChoices(loadShippedVoicesConfig(configDir), speechChoiceOverrides(booksRoot).voices)
+}
+
+/** The shipped `voices.yaml` alone, without the user's choices. */
+export function loadShippedVoicesConfig(configDir: string): VoiceMaps {
   const filePath = path.join(configDir, "voices.yaml")
   if (!fs.existsSync(filePath)) return {}
   const raw = yaml.load(fs.readFileSync(filePath, "utf-8"))
@@ -357,10 +366,17 @@ export function resolveVoice(
 
 export type InstructionsMap = Record<string, string>
 
-export function loadSpeechInstructions(configDir: string): InstructionsMap {
+/** The instructions as the runtime resolves them: the shipped file with the
+ * user's committed choices for `booksRoot` laid over it (SPEC-0011 S). */
+export function loadSpeechInstructions(configDir: string, booksRoot: string): InstructionsMap {
+  return layTextChoices(loadShippedSpeechInstructions(configDir), speechChoiceOverrides(booksRoot).instructions)
+}
+
+/** The shipped `speech_instructions.yaml` alone, without the user's choices. */
+export function loadShippedSpeechInstructions(configDir: string): InstructionsMap {
   const filePath = path.join(configDir, "speech_instructions.yaml")
   if (!fs.existsSync(filePath)) return {}
-  return yaml.load(fs.readFileSync(filePath, "utf-8")) as InstructionsMap
+  return (yaml.load(fs.readFileSync(filePath, "utf-8")) ?? {}) as InstructionsMap
 }
 
 /**

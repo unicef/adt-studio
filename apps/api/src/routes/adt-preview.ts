@@ -610,7 +610,7 @@ export function createAdtPreviewRoutes(
   function previewSpeech(storage: Storage, label: string, language: string) {
     const config = loadBookConfig(label, booksDir, configPath)
     const entries = reconcileSpeechInputs({ storage, config, sourceLanguage: config.editing_language ?? getBookLanguage(storage),
-      languages: [language], profiles: loadCoreTtsProfiles(configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config")),
+      languages: [language], profiles: loadCoreTtsProfiles(configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksDir),
       promptsDir, bookDir: path.join(path.resolve(booksDir), label), persist: false })[0]?.entries ?? []
     if (!storage.bookDir || !requiredPartRange(storage.bookDir)) return entries
     const pages = partScopedPages(storage)

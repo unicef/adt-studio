@@ -147,7 +147,7 @@ app.route("/api", createSetupRecommendationRoutes(booksDir, promptsDir, configPa
 app.route("/api", createSetupChatRoutes(booksDir, promptsDir, configPath))
 app.route("/api", createPresetRoutes(configPath, booksDir))
 app.route("/api", createAdtPreviewRoutes(booksDir, webAssetsDir, configPath, promptsDir))
-app.route("/api", createSpeechConfigRoutes(configPath))
+app.route("/api", createSpeechConfigRoutes(configPath, booksDir))
 app.route("/api", createReviewerValidationRoutes(booksDir, configFolderPath, configPath))
 app.route("/api", createSignLanguageVideoRoutes(booksDir))
 app.route("/api", createAgentRoutes(booksDir, promptsDir, configPath, taskService))

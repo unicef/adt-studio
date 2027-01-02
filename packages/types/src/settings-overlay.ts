@@ -3,12 +3,15 @@ import { DefaultModelConfig, LLMModelId, SetupAssistantModelConfig, SpeechGenera
 import { ReasoningEffort } from "./llm-inference.js"
 import { BookWriterOwner } from "./output-freshness.js"
 import { STEP_TASK_MODEL_TARGETS, TaskModelsResponse, UpdateDefaultReasoningEffortRequest, UpdateTaskModelRequest } from "./task-models.js"
+import { VoiceMapEntry, VoicesConfig } from "./speech.js"
 
 /**
  * SPEC-0011 slice S (#1367), cut G1: the five global model defaults, kept as a
  * sparse user-choice overlay beside the immutable shipped `config.yaml`, in
  * `<BOOKS_DIR>/.adt-studio/settings/`. Cut G2 adds the built-in step tasks'
- * own model and reasoning effort (the v2 document).
+ * own model and reasoning effort (the v2 document). Cut G3 adds the three
+ * global Speech maps, `voices.yaml`, `speech_instructions.yaml` and
+ * `core_tts_profiles.yaml`, one choice per entry (the v3 document).
  */
 
 /** Owner evidence of the settings writer admission. Its required `format`
@@ -113,7 +116,46 @@ export const TaskChoiceChangedAt = z.object({ model: Revision.optional(), reason
 export const TaskChoicesChangedAt = byTask(TaskChoiceChangedAt)
 export type TaskChoicesChangedAt = z.infer<typeof TaskChoicesChangedAt>
 
-type Revisions = { revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; tasks?: TaskChoicesValues; taskChangedAt?: TaskChoicesChangedAt }
+/** The three global Speech maps (cut G3), each keyed like its shipped file. */
+export const SPEECH_CHOICE_MAPS = ["voices", "instructions", "core_tts_profiles"] as const
+export const SpeechChoiceMap = z.enum(SPEECH_CHOICE_MAPS)
+export type SpeechChoiceMap = z.infer<typeof SpeechChoiceMap>
+
+/** Language and provider keys are the files' own free strings. Only
+ * `__proto__` is refused: no JavaScript object can hold it as a plain key, so
+ * it could never be saved, read back or resolved. */
+const SpeechKey = z.string().refine((key) => key !== "__proto__", { message: "This key cannot be stored" })
+
+/** A structured path to one Speech entry: never a dotted string, so a key may
+ * contain any character, dots included. */
+export const SpeechChoicePath = z.discriminatedUnion("map", [
+  z.object({ map: z.literal("voices"), provider: SpeechKey, language: SpeechKey }).strict(),
+  z.object({ map: z.literal("instructions"), language: SpeechKey }).strict(),
+  z.object({ map: z.literal("core_tts_profiles"), language: SpeechKey }).strict(),
+])
+export type SpeechChoicePath = z.infer<typeof SpeechChoicePath>
+
+/** One entry's choice. `value: null` is the user's removal of a shipped entry:
+ * the key is deleted from the map, and resolution falls to the base language
+ * or `default` exactly as when the entry is missing from the file. `""` is a
+ * distinct explicit value where the entry's schema allows it. */
+export const VoiceChoiceValue = VoiceMapEntry.nullable()
+export const TextChoiceValue = z.string().nullable()
+const speechRecord = <T extends z.ZodTypeAny>(schema: T) => z.record(SpeechKey, schema)
+export const SpeechChoicesValues = z.object({
+  voices: speechRecord(speechRecord(choice(VoiceChoiceValue))),
+  instructions: speechRecord(choice(TextChoiceValue)),
+  core_tts_profiles: speechRecord(choice(TextChoiceValue)),
+}).strict()
+export type SpeechChoicesValues = z.infer<typeof SpeechChoicesValues>
+export const SpeechChoicesChangedAt = z.object({
+  voices: speechRecord(speechRecord(Revision)),
+  instructions: speechRecord(Revision),
+  core_tts_profiles: speechRecord(Revision),
+}).strict()
+export type SpeechChoicesChangedAt = z.infer<typeof SpeechChoicesChangedAt>
+
+type Revisions = { revision: number; fields: ModelChoiceValues; changedAt: ModelChoiceChangedAt; tasks?: TaskChoicesValues; taskChangedAt?: TaskChoicesChangedAt; speech?: SpeechChoicesValues; speechChangedAt?: SpeechChoicesChangedAt }
 function checkRevisions(doc: Revisions, ctx: z.RefinementCtx): void {
   const check = (choice: unknown, changed: number | undefined, path: (string | number)[]) => {
     if (changed !== undefined && changed > doc.revision) {
@@ -127,6 +169,20 @@ function checkRevisions(doc: Revisions, ctx: z.RefinementCtx): void {
   for (const id of TASK_CHOICE_IDS) {
     for (const key of TASK_CHOICE_KEYS) check(doc.tasks?.[id]?.[key], doc.taskChangedAt?.[id]?.[key], ["taskChangedAt", id, key])
   }
+  if (!doc.speech || !doc.speechChangedAt) return
+  const { speech, speechChangedAt } = doc
+  for (const [provider, languages] of Object.entries(speech.voices)) {
+    for (const [language, entry] of Object.entries(languages)) check(entry, speechChangedAt.voices[provider]?.[language], ["speechChangedAt", "voices", provider, language])
+  }
+  for (const map of ["instructions", "core_tts_profiles"] as const) {
+    for (const [language, entry] of Object.entries(speech[map])) check(entry, speechChangedAt[map][language], ["speechChangedAt", map, language])
+  }
+  for (const [provider, languages] of Object.entries(speechChangedAt.voices)) {
+    for (const [language, changed] of Object.entries(languages)) check(undefined, changed, ["speechChangedAt", "voices", provider, language])
+  }
+  for (const map of ["instructions", "core_tts_profiles"] as const) {
+    for (const [language, changed] of Object.entries(speechChangedAt[map])) check(undefined, changed, ["speechChangedAt", map, language])
+  }
 }
 
 /** The committed pointer as cut G1 wrote it. Still read; never written again. */
@@ -137,9 +193,9 @@ export const ModelChoicesDocumentV1 = z.object({
   changedAt: ModelChoiceChangedAt,
 }).strict().superRefine(checkRevisions)
 
-/** The committed pointer, `models.json`, as written from cut G2 on: the G1
- * fields and the task choices share one revision counter. A build that reads
- * only v1 refuses this document as unreadable instead of dropping choices. */
+/** The committed pointer, `models.json`, as cut G2 wrote it: the G1 fields and
+ * the task choices share one revision counter. Still read; never written again.
+ * A build that reads only v1 refuses this document as unreadable. */
 export const ModelChoicesDocumentV2 = z.object({
   format: z.literal("adt-settings-model-choices-v2"),
   revision: Revision,
@@ -149,8 +205,23 @@ export const ModelChoicesDocumentV2 = z.object({
   taskChangedAt: TaskChoicesChangedAt,
 }).strict().superRefine(checkRevisions)
 
+/** The committed pointer, `models.json`, as written from cut G3 on: the G1
+ * fields, the task choices and the Speech map entries share one revision. A
+ * build that reads only v1 or v2 refuses this document as unreadable instead
+ * of dropping or ignoring choices. */
+export const ModelChoicesDocumentV3 = z.object({
+  format: z.literal("adt-settings-model-choices-v3"),
+  revision: Revision,
+  fields: ModelChoiceValues,
+  changedAt: ModelChoiceChangedAt,
+  tasks: TaskChoicesValues,
+  taskChangedAt: TaskChoicesChangedAt,
+  speech: SpeechChoicesValues,
+  speechChangedAt: SpeechChoicesChangedAt,
+}).strict().superRefine(checkRevisions)
+
 /** The committed pointer, `models.json`. The only authority for choices. */
-export const ModelChoicesDocument = z.union([ModelChoicesDocumentV1, ModelChoicesDocumentV2])
+export const ModelChoicesDocument = z.union([ModelChoicesDocumentV1, ModelChoicesDocumentV2, ModelChoicesDocumentV3])
 export type ModelChoicesDocument = z.infer<typeof ModelChoicesDocument>
 
 /** What a client sees: every G1 field, absent ones included, and the revision
@@ -169,6 +240,13 @@ export const ModelChoicesSnapshot = z.object({
   ).strict(),
   /** Every built-in step task's two paths. Always sent by the server since cut G2. */
   tasks: z.record(z.string(), TaskChoiceFieldStates).optional(),
+  /** Every Speech entry that holds a choice or was ever changed (cut G3). An
+   * entry not listed is absent and has never changed (`changedAt` 0). */
+  speech: z.object({
+    voices: z.record(z.string(), z.record(z.string(), ModelChoiceFieldState)),
+    instructions: z.record(z.string(), ModelChoiceFieldState),
+    core_tts_profiles: z.record(z.string(), ModelChoiceFieldState),
+  }).strict().optional(),
 }).strict()
 export type ModelChoicesSnapshot = z.infer<typeof ModelChoicesSnapshot>
 
@@ -215,9 +293,48 @@ export type SpecializedModelDefaultsResponse = z.infer<typeof SpecializedModelDe
 export const TaskModelsWithChoicesResponse = TaskModelsResponse.extend({ choices: ModelChoicesSnapshot })
 export type TaskModelsWithChoicesResponse = z.infer<typeof TaskModelsWithChoicesResponse>
 
+/** One Speech write: `set` records the value as the user's choice (kept even
+ * when equal to the shipped entry); `remove` hides a shipped entry (a `null`
+ * choice) or, for an entry the file does not ship, drops the user's own one;
+ * `reset` removes the choice so the shipped entry, if any, applies again. */
+const VoiceKeys = { provider: SpeechKey, language: SpeechKey }
+const TextKeys = { language: SpeechKey }
+export const VoiceChoiceChange = z.discriminatedUnion("action", [
+  z.object({ ...VoiceKeys, action: z.literal("set"), value: VoiceMapEntry }).strict(),
+  z.object({ ...VoiceKeys, action: z.literal("remove") }).strict(),
+  z.object({ ...VoiceKeys, action: z.literal("reset") }).strict(),
+])
+export const TextChoiceChange = z.discriminatedUnion("action", [
+  z.object({ ...TextKeys, action: z.literal("set"), value: z.string() }).strict(),
+  z.object({ ...TextKeys, action: z.literal("remove") }).strict(),
+  z.object({ ...TextKeys, action: z.literal("reset") }).strict(),
+])
+const onePerKey = (changes: Array<{ provider?: string; language: string }>) =>
+  new Set(changes.map((change) => JSON.stringify([change.provider ?? null, change.language]))).size === changes.length
+export const VoicesChoicesWrite = z.object({
+  changes: z.array(VoiceChoiceChange).min(1),
+  ...ExpectedRevision,
+}).strict().refine((body) => onePerKey(body.changes), { message: "Each entry once" })
+export type VoicesChoicesWrite = z.infer<typeof VoicesChoicesWrite>
+/** The instructions and Core TTS profile maps: language → text, as the readers use them. */
+export const TextMapChoicesWrite = z.object({
+  changes: z.array(TextChoiceChange).min(1),
+  ...ExpectedRevision,
+}).strict().refine((body) => onePerKey(body.changes), { message: "Each entry once" })
+export type TextMapChoicesWrite = z.infer<typeof TextMapChoicesWrite>
+
+/** Each Speech map as the runtime resolves it, the shipped files alone, and
+ * the committed choices with the revision to send back. */
+export const SpeechChoicesResponse = z.object({
+  effective: z.object({ voices: VoicesConfig, instructions: z.record(z.string(), z.string()), core_tts_profiles: z.record(z.string(), z.string()) }),
+  shipped: z.object({ voices: VoicesConfig, instructions: z.record(z.string(), z.string()), core_tts_profiles: z.record(z.string(), z.string()) }),
+  choices: ModelChoicesSnapshot,
+})
+export type SpeechChoicesResponse = z.infer<typeof SpeechChoicesResponse>
+
 /** Per-path conflict evidence, sent as `details` with `SETTINGS_CONFLICT`. */
 export const ModelChoicesConflictDetails = z.object({
-  fields: z.array(ModelChoicePath).min(1),
+  fields: z.array(z.union([ModelChoicePath, SpeechChoicePath])).min(1),
   expectedRevision: z.number().int().min(0),
   choices: ModelChoicesSnapshot,
 }).strict()

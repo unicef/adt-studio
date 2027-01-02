@@ -15,7 +15,7 @@ export function createOutputRoutes(booksDir: string, promptsDir: string, configP
     onConflicts,
     storage, config: loadBookConfig(label, booksDir, configPath),
     bookDir: path.join(path.resolve(booksDir), label), promptsDir,
-    configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"),
+    configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: booksDir,
   })
   // Missing output is unfinished work only once its stage has been attempted
   // (SPEC-0001 §6): a completed or failed run, or saved output. Deterministic
@@ -106,7 +106,7 @@ export function createOutputRoutes(booksDir: string, promptsDir: string, configP
           const config = loadBookConfig(label, booksDir, configPath)
           const sourceLanguage = config.editing_language ?? (storage.getLatestNodeData("metadata", "book")?.data as { language_code?: string })?.language_code ?? "en"
           reconcileSpeechInputs({ storage, config, sourceLanguage, languages: [output.identity.language!],
-            profiles: loadCoreTtsProfiles(configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config")),
+            profiles: loadCoreTtsProfiles(configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksDir),
             promptsDir, bookDir: path.join(path.resolve(booksDir), label) })
         }
         const { node, itemId, field, idField } = outputLocation(output, storage)

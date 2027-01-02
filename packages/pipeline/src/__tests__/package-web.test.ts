@@ -5151,7 +5151,7 @@ describe("packageWebpub", () => {
       outputLanguages: ["en"],
       title: "Hash Book",
       webAssetsDir,
-      config: {},
+      config: {}, booksRoot: path.dirname(bookDir),
     }
 
     const firstHash = computePackagingInputHash(baseOptions)
@@ -5182,7 +5182,7 @@ describe("packageWebpub", () => {
         reasoning: "model reasoning", activityReasoning: "answer reasoning", activityAnswers: { choice: "a" },
         html: '<section data-section-id="p1_sec001"><p data-id="p1_t1">Text</p><script>window.score = 1</script></section>' }] })
       storage.putNodeData("web-rendering", "p1", generated)
-      const hash = () => computePackagingInputHash({ storage, bookDir, label: "r2-book", language: "en", outputLanguages: ["en"], title: "R2", webAssetsDir, config: {} })
+      const hash = () => computePackagingInputHash({ storage, bookDir, label: "r2-book", language: "en", outputLanguages: ["en"], title: "R2", webAssetsDir, config: {}, booksRoot: path.dirname(bookDir) })
       const receiptKey = (version: number) => JSON.stringify(["web-rendering", "p1", version])
       const base = hash()
 
@@ -5253,7 +5253,7 @@ describe("packageWebpub", () => {
       outputLanguages: ["en"],
       title: "Hash Book",
       webAssetsDir,
-      config: {},
+      config: {}, booksRoot: path.dirname(bookDir),
     }
 
     const firstHash = computePackagingInputHash(baseOptions)

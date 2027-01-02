@@ -581,12 +581,12 @@ describe("loadVoicesConfig", () => {
       path.join(tmpDir, "voices.yaml"),
       "openai:\n  default: alloy\n  en: shimmer\n"
     )
-    const result = loadVoicesConfig(tmpDir)
+    const result = loadVoicesConfig(tmpDir, tmpDir)
     expect(result).toEqual({ openai: { default: "alloy", en: "shimmer" } })
   })
 
   it("returns empty object when file does not exist", () => {
-    expect(loadVoicesConfig(tmpDir)).toEqual({})
+    expect(loadVoicesConfig(tmpDir, tmpDir)).toEqual({})
   })
 
   it("loads a canonical primary/secondary slot mapping alongside legacy scalars", () => {
@@ -605,7 +605,7 @@ describe("loadVoicesConfig", () => {
         "",
       ].join("\n")
     )
-    const result = loadVoicesConfig(tmpDir)
+    const result = loadVoicesConfig(tmpDir, tmpDir)
     expect(result).toEqual({
       openai: {
         default: "alloy",
@@ -623,7 +623,7 @@ describe("loadVoicesConfig", () => {
       path.join(tmpDir, "voices.yaml"),
       "openai:\n  es: coral\n  en:\n    primary: 5\n",
     )
-    expect(loadVoicesConfig(tmpDir)).toEqual({ openai: { es: "coral" } })
+    expect(loadVoicesConfig(tmpDir, tmpDir)).toEqual({ openai: { es: "coral" } })
     expect(warnSpy).toHaveBeenCalled()
     warnSpy.mockRestore()
   })
@@ -645,12 +645,12 @@ describe("loadSpeechInstructions", () => {
       path.join(tmpDir, "speech_instructions.yaml"),
       'default: "Be cheerful."\nen: "Speak English."\n'
     )
-    const result = loadSpeechInstructions(tmpDir)
+    const result = loadSpeechInstructions(tmpDir, tmpDir)
     expect(result).toEqual({ default: "Be cheerful.", en: "Speak English." })
   })
 
   it("returns empty object when file does not exist", () => {
-    expect(loadSpeechInstructions(tmpDir)).toEqual({})
+    expect(loadSpeechInstructions(tmpDir, tmpDir)).toEqual({})
   })
 })
 
@@ -1268,7 +1268,7 @@ describe("config/voices.yaml ElevenLabs entries", () => {
     const configDir = path.join(repoRoot, "config")
     expect(fs.existsSync(path.join(configDir, "voices.yaml"))).toBe(true)
 
-    const shippedIds = Object.values(loadVoicesConfig(configDir).elevenlabs ?? {})
+    const shippedIds = Object.values(loadVoicesConfig(configDir, configDir /* no Settings choices there */).elevenlabs ?? {})
     expect(shippedIds.length).toBeGreaterThan(0)
 
     const unnamed = shippedIds.filter((id) => !ELEVENLABS_SHIPPED_VOICE_NAMES[id])

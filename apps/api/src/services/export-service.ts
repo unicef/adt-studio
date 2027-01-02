@@ -179,7 +179,7 @@ async function prepareAdmittedExport(
 
     const opts = {
       finalizePresentation: (adtDir: string) => { restoreImportedAdtPresentation(safeLabel, resolvedDir, adtDir) },
-      promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"),
+      promptsDir, configDir: configPath ? path.join(path.dirname(configPath), "config") : path.resolve("config"), booksRoot: resolvedDir,
       bookDir,
       label: safeLabel,
       language,

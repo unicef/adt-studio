@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto"
 import { once } from "node:events"
 import { pathToFileURL } from "node:url"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { GlobalPromptWriterOwner, ModelChoicesDocumentV1, ModelChoicesDocumentV2, SettingsWriterOwner, SettingsWriterReservation } from "@adt/types"
+import { GlobalPromptWriterOwner, ModelChoicesDocumentV1, ModelChoicesDocumentV2, ModelChoicesDocumentV3, SettingsWriterOwner, SettingsWriterReservation } from "@adt/types"
 import { withBookWriter } from "../book-writer.js"
 import { GlobalPromptBusyError, withGlobalPromptWriter } from "../global-prompt-writer.js"
 import {
@@ -193,7 +193,7 @@ describe("history and committed authority", () => {
     const valid = (name: string) => {
       try {
         const doc = JSON.parse(retained[name]) as { format?: unknown; revision?: unknown }
-        return (doc.format === "adt-settings-model-choices-v1" || doc.format === "adt-settings-model-choices-v2") && doc.revision === Number.parseInt(name, 10)
+        return (doc.format === "adt-settings-model-choices-v1" || doc.format === "adt-settings-model-choices-v2" || doc.format === "adt-settings-model-choices-v3") && doc.revision === Number.parseInt(name, 10)
       } catch { return false }
     }
     expect(valid("9.json")).toBe(false)
@@ -288,7 +288,7 @@ describe("task choices (cut G2)", () => {
   const model = (task: string) => `tasks.${task}.model`
   const effort = (task: string) => `tasks.${task}.reasoning_effort`
 
-  it("reads a v1 pointer as having no task choices, then writes v2 and keeps the v1 bytes in history", () => {
+  it("reads a v1 pointer as having no task choices, then writes v3 and keeps the v1 bytes in history", () => {
     fs.mkdirSync(dir, { recursive: true })
     const v1 = Buffer.from(`${JSON.stringify({ format: "adt-settings-model-choices-v1", revision: 1, fields: { default_model: { state: "user", value: "openai:gpt-5.4" } }, changedAt: { default_model: 1 } }, null, 2)}\n`)
     fs.writeFileSync(pointer(), v1)
@@ -301,12 +301,13 @@ describe("task choices (cut G2)", () => {
     expect(saved.tasks?.page_sectioning.model).toEqual({ state: "user", value: "openai:gpt-6.1-sol", changedAt: 2 })
     expect(saved.fields.default_model).toMatchObject({ state: "user", value: "openai:gpt-5.4", changedAt: 1 })
     const written = JSON.parse(fs.readFileSync(pointer(), "utf8"))
-    expect(written.format).toBe("adt-settings-model-choices-v2")
+    expect(written.format).toBe("adt-settings-model-choices-v3")
     expect(fs.readFileSync(path.join(dir, "history", "1.json"))).toEqual(v1)
     expect(modelChoiceOverrides(books)).toEqual({ default_model: "openai:gpt-5.4" })
-    // A build that reads only v1 refuses the v2 document (unreadable), never drops its choices.
+    // A build that reads only v1 or v2 refuses the v3 document (unreadable), never drops its choices.
     expect(ModelChoicesDocumentV1.safeParse(written).success).toBe(false)
-    expect(ModelChoicesDocumentV2.safeParse(written).success).toBe(true)
+    expect(ModelChoicesDocumentV2.safeParse(written).success).toBe(false)
+    expect(ModelChoicesDocumentV3.safeParse(written).success).toBe(true)
   })
 
   it("checks each task path on its own: a stale write of one path conflicts, other paths and G1 fields commit", () => {

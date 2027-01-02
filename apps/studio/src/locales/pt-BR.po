@@ -719,6 +719,10 @@ msgstr "{label}. {line}."
 msgid "{label}. {line}. {looks}"
 msgstr "{label}. {line}. {looks}"
 
+#. placeholder {0}: providerName(provider)
+msgid "{language} ({0})"
+msgstr "{language} ({0})"
+
 msgid "{merged, plural, =0 {0 of {total} pages merged} one {# of {total} pages merged} other {# of {total} pages merged}}"
 msgstr "{merged, plural, =0 {0 de {total} páginas mescladas} one {# de {total} páginas mescladas} other {# de {total} páginas mescladas}}"
 
@@ -11439,6 +11443,12 @@ msgstr "Remover"
 msgid "Remove {0}"
 msgstr "Remover {0}"
 
+msgid "Remove {key}"
+msgstr "Remover {key}"
+
+msgid "Remove {lang}"
+msgstr "Remover {lang}"
+
 msgid "Remove all"
 msgstr "Remover tudo"
 
@@ -11515,6 +11525,9 @@ msgstr "removido"
 
 msgid "Removed"
 msgstr "Removido"
+
+msgid "Removed shipped entries"
+msgstr "Entradas padrão removidas"
 
 msgid "Render each typed section into an interactive HTML page. Pick a layout strategy that matches the book and let storyboard handle the rest."
 msgstr "Renderize cada seção classificada em uma página HTML interativa. Escolha uma estratégia de layout adequada ao livro e deixe o Storyboard cuidar do resto."
@@ -11723,6 +11736,10 @@ msgstr "Reiniciar tour"
 
 msgid "Restore"
 msgstr "Restaurar"
+
+#. placeholder {0}: item.name
+msgid "Restore {0}"
+msgstr "Restaurar {0}"
 
 msgid "Restore element"
 msgstr "Restaurar elemento"
@@ -12967,6 +12984,9 @@ msgstr "Padrão de fábrica restaurado."
 
 msgid "Shipped default."
 msgstr "Padrão de fábrica."
+
+msgid "Shipped value restored."
+msgstr "Valor padrão restaurado."
 
 msgid "Short answer"
 msgstr "Resposta curta"
@@ -14664,6 +14684,9 @@ msgstr "O pequeno programa que mostra seus livros."
 msgid "The source PDF has changed. Existing content is retained. Import the changed PDF as a new book."
 msgstr "O PDF de origem foi alterado. O conteúdo existente é mantido. Importe o PDF alterado como um novo livro."
 
+msgid "The speech settings couldn't be saved."
+msgstr "Não foi possível salvar as configurações de fala."
+
 msgid "The storyboard must be completed before generating {stageName}. Run the Storyboard stage first."
 msgstr "O Storyboard precisa ser concluído antes de gerar {stageName}. Execute o Storyboard primeiro."
 
@@ -15690,6 +15713,9 @@ msgstr "Não foi possível redefinir o prompt global."
 msgid "Unable to restore the shipped default."
 msgstr "Não foi possível restaurar o padrão de fábrica."
 
+msgid "Unable to restore the shipped value."
+msgstr "Não foi possível restaurar o valor padrão."
+
 msgid "Unable to save global prompt."
 msgstr "Não foi possível salvar o prompt global."
 
@@ -16024,11 +16050,21 @@ msgstr "Use toda a última atividade salva em vez deste rascunho."
 msgid "Use the exported pages"
 msgstr "Usar as páginas exportadas"
 
+#. placeholder {0}: providerName(key)
+msgid "Use the shipped {0} voice for {lang}"
+msgstr "Usar a voz padrão de {0} para {lang}"
+
 msgid "Use the shipped default for {label}"
 msgstr "Usar o padrão de fábrica para {label}"
 
+msgid "Use the shipped guidance for {key}"
+msgstr "Usar a orientação padrão para {key}"
+
 msgid "Use the shipped model for {label}"
 msgstr "Usar o modelo padrão de fábrica para {label}"
+
+msgid "Use the shipped prompt for {key}"
+msgstr "Usar o prompt padrão para {key}"
 
 msgid "Use the shipped reasoning effort for {label}"
 msgstr "Usar o esforço de raciocínio padrão de fábrica para {label}"

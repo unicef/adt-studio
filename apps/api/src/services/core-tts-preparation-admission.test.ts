@@ -111,7 +111,7 @@ describe("Core TTS preparation admission (Translate stage, actual caller)", () =
   const live = (language: string) => {
     const db = createBookStorage(LABEL, booksDir)
     try {
-      return readOutputCatalog({ storage: db, config: loadBookConfig(LABEL, booksDir, configPath), bookDir: path.join(booksDir, LABEL), promptsDir, configDir: path.join(root, "config"), kinds: ["preparation"] })
+      return readOutputCatalog({ storage: db, config: loadBookConfig(LABEL, booksDir, configPath), bookDir: path.join(booksDir, LABEL), promptsDir, booksRoot: booksDir, configDir: path.join(root, "config"), kinds: ["preparation"] })
         .filter((status) => status.identity.kind === "preparation" && status.identity.language === language)
     } finally { db.close() }
   }

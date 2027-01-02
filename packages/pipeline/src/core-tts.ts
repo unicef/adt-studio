@@ -20,7 +20,8 @@ import {
 } from "@adt/types"
 import { DEFAULT_LLM_MAX_RETRIES, DEFAULT_LLM_MODEL_ID } from "@adt/types"
 import type { LLMModel, ValidationResult } from "@adt/llm"
-import type { Storage } from "@adt/storage"
+import { speechChoiceOverrides, type Storage } from "@adt/storage"
+import { layTextChoices } from "./speech-choices.js"
 import { getBaseLanguage, normalizeLocale } from "./language-context.js"
 import { inputSignature, outputEvidence, deriveOutputStatus, withOutputLocations, selectedForGeneration } from "./output-freshness.js"
 
@@ -71,7 +72,14 @@ export function buildCoreTtsPreparationConfig(
   }
 }
 
-export function loadCoreTtsProfiles(configDir: string): CoreTtsProfiles {
+/** The Core TTS profiles as the runtime resolves them: the shipped file with
+ * the user's committed choices for `booksRoot` laid over it (SPEC-0011 S). */
+export function loadCoreTtsProfiles(configDir: string, booksRoot: string): CoreTtsProfiles {
+  return layTextChoices(loadShippedCoreTtsProfiles(configDir), speechChoiceOverrides(booksRoot).core_tts_profiles)
+}
+
+/** The shipped `core_tts_profiles.yaml` alone, without the user's choices. */
+export function loadShippedCoreTtsProfiles(configDir: string): CoreTtsProfiles {
   const filePath = path.join(configDir, "core_tts_profiles.yaml")
   if (!fs.existsSync(filePath)) return {}
   const parsed = yaml.load(fs.readFileSync(filePath, "utf-8"))
